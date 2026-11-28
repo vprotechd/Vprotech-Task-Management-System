@@ -707,7 +707,7 @@ function ReviewDetail({ id }) {
 
                         {task?.priorityTask && (
                           <p className="text-sm text-navy-600 mt-1">
-                            Priority task: {task.priorityTask}
+                            Morning priority task: {task.priorityTask}
                           </p>
                         )}
 
@@ -763,6 +763,17 @@ function ReviewDetail({ id }) {
 
                       </div>
 
+                      {task?.expectedCompletion && (
+                        <div>
+                          <p className="text-xs text-navy-400">
+                            Expected by
+                          </p>
+
+                          <p className="text-navy-700">
+                            {task.expectedCompletion}
+                          </p>
+                        </div>
+                      )}
 
                       {evening && (
                         <>
@@ -813,19 +824,43 @@ function ReviewDetail({ id }) {
 
                     </div>
 
+                    {task?.remarks && (
+                      <div className="mt-3 rounded-lg bg-slate-50 border border-slate-100 p-3">
+                        <p className="text-xs text-navy-400 mb-1">
+                          Morning task remarks
+                        </p>
+                        <p className="text-sm text-navy-600 whitespace-pre-wrap break-words">
+                          {task.remarks}
+                        </p>
+                      </div>
+                    )}
 
                     {evening?.priorityTask && (
-                      <p className="text-sm text-navy-600 mt-2">
+                      <p className="text-sm text-navy-600 mt-3">
                         Evening priority task: {evening.priorityTask}
                       </p>
                     )}
 
-                    {/* Remarks */}
+                    {evening?.completedTasksDetail && (
+                      <div className="mt-3 rounded-lg bg-blue-50 border border-blue-100 p-3">
+                        <p className="text-xs text-navy-400 mb-1">
+                          Completed tasks in detail
+                        </p>
+                        <p className="text-sm text-navy-700 whitespace-pre-wrap break-words">
+                          {evening.completedTasksDetail}
+                        </p>
+                      </div>
+                    )}
 
                     {evening?.remarks && (
-                      <p className="text-sm text-navy-500 mt-2 italic">
-                        "{evening.remarks}"
-                      </p>
+                      <div className="mt-3 rounded-lg bg-slate-50 border border-slate-100 p-3">
+                        <p className="text-xs text-navy-400 mb-1">
+                          Evening task remarks
+                        </p>
+                        <p className="text-sm text-navy-600 whitespace-pre-wrap break-words">
+                          {evening.remarks}
+                        </p>
+                      </div>
                     )}
 
                   </div>
@@ -838,6 +873,31 @@ function ReviewDetail({ id }) {
 
       </div>
 
+      {(report?.morning?.remarks || report?.evening?.remarks) && (
+        <div className="card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {report?.morning?.remarks && (
+            <div>
+              <h3 className="text-sm font-semibold text-navy-700 mb-1">
+                Morning overall remarks
+              </h3>
+              <p className="text-sm text-navy-500 whitespace-pre-wrap break-words">
+                {report.morning.remarks}
+              </p>
+            </div>
+          )}
+
+          {report?.evening?.remarks && (
+            <div>
+              <h3 className="text-sm font-semibold text-navy-700 mb-1">
+                Evening overall remarks
+              </h3>
+              <p className="text-sm text-navy-500 whitespace-pre-wrap break-words">
+                {report.evening.remarks}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ---------------------------------------------------
           Review History

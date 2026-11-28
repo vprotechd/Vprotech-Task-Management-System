@@ -21,7 +21,11 @@ import {
 import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
-import { formatDateLabel, resolveAssetUrl } from '../../utils/format';
+import {
+  formatDateLabel,
+  minutesToDecimalHours,
+  resolveAssetUrl,
+} from '../../utils/format';
 
 export default function EmployeeDetail() {
   const { id } = useParams();
@@ -125,10 +129,13 @@ export default function EmployeeDetail() {
         result.push({
           ...task,
           frontendId: `${report?._id}-${taskId}`,
+          reportTaskIndex: index,
           reportId: report?._id,
           employee: report?.employee,
           taskDate: report?.taskDate,
           reportStatus: report?.status,
+          morningReportRemarks: report?.morning?.remarks || '',
+          eveningReportRemarks: report?.evening?.remarks || '',
           completion: completion || null,
           completionStatus:
             completion?.status || 'Pending',
@@ -138,6 +145,10 @@ export default function EmployeeDetail() {
             completion?.actualTimeSpentMinutes ?? 0,
           completionRemarks:
             completion?.remarks || '',
+          eveningPriorityTask:
+            completion?.priorityTask || '',
+          completedTasksDetail:
+            completion?.completedTasksDetail || '',
         });
       });
     });
@@ -1091,7 +1102,7 @@ export default function EmployeeDetail() {
 
                     {task.priorityTask && (
                       <p className="ed-task-description">
-                        Priority task: {task.priorityTask}
+                        Morning priority task: {task.priorityTask}
                       </p>
                     )}
 
@@ -1117,6 +1128,16 @@ export default function EmployeeDetail() {
                         </span>
                       )}
                     </div>
+
+                    {task.remarks && (
+                      <div className="ed-remarks">
+                        <p className="ed-completion-label">
+                          Morning Task Remarks
+                        </p>
+
+                        <p>{task.remarks}</p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="ed-task-status">
@@ -1166,7 +1187,7 @@ export default function EmployeeDetail() {
                         </p>
 
                         <p className="ed-completion-value">
-                          {task.actualTimeSpentMinutes} minutes
+                          {minutesToDecimalHours(task.actualTimeSpentMinutes)} hours
                         </p>
                       </div>
 
@@ -1184,7 +1205,7 @@ export default function EmployeeDetail() {
                     {task.completionRemarks && (
                       <div className="ed-remarks">
                         <p className="ed-completion-label">
-                          Employee Remarks
+                          Evening Task Remarks
                         </p>
 
                         <p>
@@ -1192,8 +1213,53 @@ export default function EmployeeDetail() {
                         </p>
                       </div>
                     )}
+
+                    {task.eveningPriorityTask && (
+                      <div className="ed-remarks">
+                        <p className="ed-completion-label">
+                          Evening Priority Task
+                        </p>
+
+                        <p>{task.eveningPriorityTask}</p>
+                      </div>
+                    )}
+
+                    {task.completedTasksDetail && (
+                      <div className="ed-remarks">
+                        <p className="ed-completion-label">
+                          Completed Tasks in Detail
+                        </p>
+
+                        <p>{task.completedTasksDetail}</p>
+                      </div>
+                    )}
                   </div>
                 )}
+
+                {task.reportTaskIndex === 0 &&
+                  (task.morningReportRemarks || task.eveningReportRemarks) && (
+                    <div className="ed-completion-panel">
+                      {task.morningReportRemarks && (
+                        <div className="ed-remarks">
+                          <p className="ed-completion-label">
+                            Morning Overall Remarks
+                          </p>
+
+                          <p>{task.morningReportRemarks}</p>
+                        </div>
+                      )}
+
+                      {task.eveningReportRemarks && (
+                        <div className="ed-remarks">
+                          <p className="ed-completion-label">
+                            Evening Overall Remarks
+                          </p>
+
+                          <p>{task.eveningReportRemarks}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {/* Open Daily Report */}
                 {task.reportId && (
