@@ -1,10 +1,8 @@
 
 import { useEffect, useState, useCallback } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import {
-  FiPlus,
-  FiTrash2,
   FiSave,
   FiSend,
   FiCheckCircle,
@@ -25,6 +23,13 @@ import {
   minutesToDecimalHours,
   todayISO,
 } from '../../utils/format';
+import {
+  normalizeTaskText,
+  countTasks,
+  joinTaskTexts,
+  handleTaskFocus,
+  handleTaskKeyDown,
+} from '../../utils/taskText';
 
 const styles = `
   .mmt-page {
@@ -315,6 +320,33 @@ function mapReportTask(task) {
     expectedCompletion: task?.expectedCompletion || '',
     estimatedTimeHours: minutesToDecimalHours(task?.estimatedTimeMinutes),
     remarks: task?.remarks || '',
+    assignmentType: task?.assignmentType || 'self',
+  };
+}
+
+/* Tasks assigned/reassigned by someone else stay separate; the person's own
+ * tasks are merged into the single numbered task column. */
+function splitReportTasks(serverTasks) {
+  const mapped = Array.isArray(serverTasks) ? serverTasks.map(mapReportTask) : [];
+  return {
+    own: mapped.filter((t) => t.assignmentType === 'self'),
+    assigned: mapped.filter((t) => t.assignmentType !== 'self'),
+  };
+}
+
+function mergeOwnTasks(own) {
+  if (!own || own.length === 0) return emptyTask();
+  const first = own[0];
+  if (own.length === 1) {
+    return { ...first, title: normalizeTaskText(first.title) };
+  }
+  const totalHours = own.reduce((sum, t) => sum + (Number(t.estimatedTimeHours) || 0), 0);
+  return {
+    ...first,
+    title: joinTaskTexts(own.map((t) => t.title)),
+    description: own.map((t) => t.description).filter(Boolean).join('; '),
+    remarks: own.map((t) => t.remarks).filter(Boolean).join('; '),
+    estimatedTimeHours: totalHours > 0 ? Number(totalHours.toFixed(2)) : first.estimatedTimeHours,
   };
 }
 
@@ -325,14 +357,10 @@ export default function MyMorningTask() {
   const [existingReport, setExistingReport] = useState(null);
   const [saving, setSaving] = useState(false);
   const [repeating, setRepeating] = useState(false);
+  const [assignedTasks, setAssignedTasks] = useState([]);
 
-  const { register, control, handleSubmit, reset, watch, getValues } = useForm({
+  const { register, handleSubmit, reset, watch, getValues, setValue } = useForm({
     defaultValues: { tasks: [emptyTask()], remarks: '' },
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control,
-    name: 'tasks',
   });
 
   const watchedTasks = watch('tasks');
@@ -351,11 +379,14 @@ export default function MyMorningTask() {
       setExistingReport(report);
 
       if (report && report.morning.tasks.length > 0) {
+        const { own, assigned } = splitReportTasks(report.morning.tasks);
+        setAssignedTasks(assigned);
         reset({
-          tasks: report.morning.tasks.map(mapReportTask),
+          tasks: [mergeOwnTasks(own)],
           remarks: report.morning.remarks || '',
         });
       } else {
+        setAssignedTasks([]);
         reset({ tasks: [emptyTask()], remarks: '' });
       }
     } catch (err) {
@@ -409,27 +440,19 @@ export default function MyMorningTask() {
       }
 
       const currentValues = getValues();
-      const currentTasks = (currentValues.tasks || []).filter((task) =>
-        [
-          task.title,
-          task.description,
-          task.expectedCompletion,
-          task.estimatedTimeHours,
-          task.remarks,
-        ].some(
-          (value) =>
-            value !== null &&
-            value !== undefined &&
-            String(value).trim() !== ''
-        )
-      );
+      const currentMain = (currentValues.tasks || [])[0];
+      const currentHasText = Boolean(normalizeTaskText(currentMain?.title));
 
       reset({
         ...currentValues,
-        tasks: [...currentTasks, ...repeatedTasks],
+        tasks: [
+          mergeOwnTasks(
+            currentHasText ? [currentMain, ...repeatedTasks] : repeatedTasks
+          ),
+        ],
       });
       toast.success(
-        `Copied ${repeatedTasks.length} task${repeatedTasks.length === 1 ? '' : 's'} from ${previousDate}.`
+        `Copied ${countTasks(joinTaskTexts(repeatedTasks.map((t) => t.title)))} task${repeatedTasks.length === 1 ? '' : 's'} from ${previousDate}.`
       );
     } catch (err) {
       toast.error(
@@ -452,23 +475,44 @@ export default function MyMorningTask() {
     existingReport?.status === 'evening_submitted';
 
   const onSave = async (values, submit) => {
+    const main = (values.tasks || [])[0] || emptyTask();
+    const mainTitle = normalizeTaskText(main.title);
+    const hours = Number(main.estimatedTimeHours);
+
+    if (!mainTitle && assignedTasks.length === 0) {
+      toast.error('Please enter your tasks.');
+      return;
+    }
+
+    if (mainTitle && (!Number.isFinite(hours) || hours < 0.01 || hours > 24)) {
+      toast.error('Please enter a total estimated time between 0.01 and 24 hours.');
+      return;
+    }
+
     setSaving(true);
 
     try {
+      const ownTasks = mainTitle ? [{ ...main, title: mainTitle }] : [];
+
       const { data: res } = await axiosClient.post('/tasks/morning', {
         date,
-        tasks: values.tasks.map(({ estimatedTimeHours, ...task }) => ({
-          ...task,
-          estimatedTimeMinutes: hoursToMinutes(estimatedTimeHours),
-        })),
+        tasks: [...ownTasks, ...assignedTasks].map(
+          ({ estimatedTimeHours, assignmentType, ...task }) => ({
+            ...task,
+            estimatedTimeMinutes: hoursToMinutes(estimatedTimeHours),
+          })
+        ),
         remarks: values.remarks,
         submit,
       });
 
       setExistingReport(res.data.report);
 
+      const saved = splitReportTasks(res.data.report.morning.tasks);
+      setAssignedTasks(saved.assigned);
+
       reset({
-        tasks: res.data.report.morning.tasks.map(mapReportTask),
+        tasks: [mergeOwnTasks(saved.own)],
         remarks: res.data.report.morning.remarks || '',
       });
 
@@ -485,13 +529,15 @@ export default function MyMorningTask() {
     }
   };
 
-  const totalTasks = watchedTasks?.length || 0;
+  const mainTaskCount = countTasks(watchedTasks?.[0]?.title);
+  const totalTasks = mainTaskCount + assignedTasks.length;
 
-  const totalMinutes = (watchedTasks || []).reduce(
-    (total, task) =>
-      total + hoursToMinutes(task?.estimatedTimeHours),
-    0
-  );
+  const totalMinutes =
+    (mainTaskCount > 0 ? hoursToMinutes(watchedTasks?.[0]?.estimatedTimeHours) : 0) +
+    assignedTasks.reduce(
+      (total, task) => total + hoursToMinutes(task?.estimatedTimeHours),
+      0
+    );
 
   return (
     <>
@@ -658,161 +704,140 @@ export default function MyMorningTask() {
                     {repeating ? 'Repeating...' : 'Repeat Previous Day'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => append(emptyTask())}
-                    className="mmt-primary"
-                  >
-                    <FiPlus className="h-4 w-4" />
-                    Add Task
-                  </button>
                 </div>
               </div>
 
               <div className="mmt-info mmt-info-blue mt-5">
                 <FiCheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
-                  Provide a clear task title, priority, and estimated
-                  time. You can add a description and remarks if needed.
+                  Write all your tasks in one place, one per line (Task 1,
+                  Task 2, ...). Add the total estimated time; description and
+                  remarks are optional.
                 </p>
               </div>
 
-              {/* Task Cards */}
-              <div className="space-y-4 mt-5">
-                {fields.map((field, idx) => (
-                  <div key={field.id} className="mmt-task p-4 sm:p-5">
+              {/* Single task column: Task 1, Task 2, ... */}
+              {(() => {
+                const setTitle = (text) =>
+                  setValue('tasks.0.title', text, { shouldDirty: true, shouldTouch: true });
 
-                    <input
-                      type="hidden"
-                      {...register(`tasks.${idx}._id`)}
-                    />
+                return (
+                  <div className="space-y-4 mt-5">
+                    <div className="mmt-task p-4 sm:p-5">
+                      <input type="hidden" {...register('tasks.0._id')} />
 
-                    {/* Task Heading */}
-                    <div className="flex items-center justify-between gap-3 mb-4">
-                      <div className="flex items-center gap-2">
-                        <span className="mmt-task-number">
-                          {idx + 1}
-                        </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Tasks *
+                          </label>
 
-                        <h3 className="font-bold text-slate-800 text-sm">
-                          Task {idx + 1}
-                        </h3>
-                      </div>
-
-                      {fields.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => remove(idx)}
-                          className="mmt-delete"
-                          aria-label="Remove task"
-                          title="Remove task"
-                        >
-                          <FiTrash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Main Fields */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Task Title *
-                        </label>
-
-                        <input
-                          className="mmt-input"
-                          placeholder="e.g. Review team's weekly plan"
-                          {...register(`tasks.${idx}.title`, {
-                            required: true,
-                          })}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Priority
-                        </label>
-
-                        <select
-                          className="mmt-input"
-                          {...register(`tasks.${idx}.priority`)}
-                        >
-                          <option>Low</option>
-                          <option>Medium</option>
-                          <option>High</option>
-                          <option>Urgent</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Estimated Time (Hours) *
-                        </label>
-
-                        <input
-                          type="number"
-                          min="0.01"
-                          max="24"
-                          step="0.01"
-                          title="Estimated hours"
-                          className="mmt-input"
-                          placeholder="e.g. 1.5"
-                          {...register(
-                            `tasks.${idx}.estimatedTimeHours`,
-                            {
-                              required: true,
-                              min: 0.01,
-                              max: 24,
-                            }
-                          )}
-                        />
-
-                        {hoursToMinutes(watchedTasks?.[idx]?.estimatedTimeHours) > 0 && (
-                          <p className="text-[11px] text-blue-600 mt-1">
-                            Saved as {hoursToMinutes(watchedTasks[idx].estimatedTimeHours)} minutes
+                          <textarea
+                            rows={8}
+                            className="mmt-input resize-y"
+                            placeholder={'Task 1: Review team\'s weekly plan\nTask 2: Update project status\nTask 3: One-to-one meetings'}
+                            {...register('tasks.0.title')}
+                            onFocus={(e) => handleTaskFocus(e, setTitle)}
+                            onKeyDown={(e) => handleTaskKeyDown(e, setTitle)}
+                          />
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Press Enter to start the next numbered task.
                           </p>
-                        )}
-                      </div>
+                        </div>
 
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Description
-                        </label>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Priority
+                          </label>
 
-                        <input
-                          className="mmt-input"
-                          placeholder="Add a short task description (optional)"
-                          {...register(`tasks.${idx}.description`)}
-                        />
-                      </div>
+                          <select
+                            className="mmt-input"
+                            {...register('tasks.0.priority')}
+                          >
+                            <option>Low</option>
+                            <option>Medium</option>
+                            <option>High</option>
+                            <option>Urgent</option>
+                          </select>
+                        </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Expected Completion
-                        </label>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Total Estimated Time (Hours) *
+                          </label>
 
-                        <input
-                          className="mmt-input"
-                          placeholder="e.g. 4:00 PM"
-                          {...register(`tasks.${idx}.expectedCompletion`)}
-                        />
-                      </div>
+                          <input
+                            type="number"
+                            min="0.01"
+                            max="24"
+                            step="0.01"
+                            title="Estimated hours"
+                            className="mmt-input"
+                            placeholder="e.g. 1.5"
+                            {...register('tasks.0.estimatedTimeHours')}
+                          />
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Task Remarks
-                        </label>
+                          {hoursToMinutes(watchedTasks?.[0]?.estimatedTimeHours) > 0 && (
+                            <p className="text-[11px] text-blue-600 mt-1">
+                              Saved as {hoursToMinutes(watchedTasks[0].estimatedTimeHours)} minutes
+                            </p>
+                          )}
+                        </div>
 
-                        <input
-                          className="mmt-input"
-                          placeholder="Remarks (optional)"
-                          {...register(`tasks.${idx}.remarks`)}
-                        />
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Description
+                          </label>
+
+                          <input
+                            className="mmt-input"
+                            placeholder="Add a short task description (optional)"
+                            {...register('tasks.0.description')}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Expected Completion
+                          </label>
+
+                          <input
+                            className="mmt-input"
+                            placeholder="e.g. 4:00 PM"
+                            {...register('tasks.0.expectedCompletion')}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Task Remarks
+                          </label>
+
+                          <input
+                            className="mmt-input"
+                            placeholder="Remarks (optional)"
+                            {...register('tasks.0.remarks')}
+                          />
+                        </div>
                       </div>
                     </div>
+
+                    {assignedTasks.length > 0 && (
+                      <div className="mmt-task p-4 sm:p-5 space-y-2">
+                        <p className="text-sm font-bold text-slate-800">Tasks assigned to you</p>
+                        {assignedTasks.map((task, i) => (
+                          <div key={task._id || i} className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm">
+                            <p className="font-medium text-slate-800 whitespace-pre-wrap break-words">{task.title}</p>
+                            <p className="text-xs text-slate-500">
+                              Estimated: {minutesToHoursHint(hoursToMinutes(task.estimatedTimeHours)) || '-'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
+                );
+              })()}
 
               {/* Total Tasks */}
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-4">

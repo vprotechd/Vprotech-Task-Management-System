@@ -412,7 +412,7 @@ export default function EveningTaskUpdate() {
               <div key={entry.taskRef} className="et-card et-rise p-4 space-y-3" style={{ animationDelay: `${Math.min(idx, 5) * 40}ms` }}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-navy-800 truncate" title={entry.title}>{entry.title}</p>
+                    <p className="font-semibold text-navy-800 whitespace-pre-wrap break-words">{entry.title}</p>
                     <p className="text-xs text-navy-400 mt-0.5">Planned: {minutesToHours(entry.estimatedTimeMinutes)}</p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-navy-600">

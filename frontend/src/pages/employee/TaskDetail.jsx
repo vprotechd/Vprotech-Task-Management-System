@@ -238,7 +238,7 @@ export default function TaskDetail() {
 
                     <div className="min-w-0">
 
-                      <p className="font-medium text-navy-800">
+                      <p className="font-medium text-navy-800 whitespace-pre-wrap break-words">
                         {task?.title || 'Untitled Task'}
                       </p>
 

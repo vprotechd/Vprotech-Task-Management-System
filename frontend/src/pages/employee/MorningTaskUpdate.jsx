@@ -1,10 +1,8 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
-  FiPlus,
-  FiTrash2,
   FiSave,
   FiSend,
   FiCheckCircle,
@@ -21,6 +19,13 @@ import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorState from '../../components/ErrorState';
 import { todayISO, tomorrowISO } from '../../utils/format';
+import {
+  normalizeTaskText,
+  countTasks,
+  joinTaskTexts,
+  handleTaskFocus,
+  handleTaskKeyDown,
+} from '../../utils/taskText';
 
 /* Scoped styles (prefixed "mt-") so nothing clashes with your global CSS. */
 const styles = `
@@ -370,19 +375,44 @@ function mapTaskFromServer(task) {
     expectedCompletion: task?.expectedCompletion || '',
     estimatedTimeHours: minutesToHours(task?.estimatedTimeMinutes),
     remarks: task?.remarks || '',
+    assignmentType: task?.assignmentType || 'self',
+  };
+}
+
+/* Tasks assigned/reassigned by someone else stay separate; the person's own
+ * tasks are merged into the single numbered task column. */
+function splitServerTasks(serverTasks) {
+  const mapped = Array.isArray(serverTasks) ? serverTasks.map(mapTaskFromServer) : [];
+  return {
+    own: mapped.filter((t) => t.assignmentType === 'self'),
+    assigned: mapped.filter((t) => t.assignmentType !== 'self'),
+  };
+}
+
+function mergeOwnTasks(own) {
+  if (!own || own.length === 0) return emptyTask();
+  const first = own[0];
+  if (own.length === 1) {
+    return { ...first, title: normalizeTaskText(first.title) };
+  }
+  const totalHours = own.reduce((sum, t) => sum + (Number(t.estimatedTimeHours) || 0), 0);
+  return {
+    ...first,
+    title: joinTaskTexts(own.map((t) => t.title)),
+    description: own.map((t) => t.description).filter(Boolean).join('; '),
+    remarks: own.map((t) => t.remarks).filter(Boolean).join('; '),
+    estimatedTimeHours: totalHours > 0 ? Number(totalHours.toFixed(2)) : first.estimatedTimeHours,
   };
 }
 
 function mapReportToForm(report, fallbackLateReason = '') {
-  const tasks = Array.isArray(report?.morning?.tasks)
-    ? report.morning.tasks.map(mapTaskFromServer)
-    : [];
+  const tasks = [mergeOwnTasks(splitServerTasks(report?.morning?.tasks).own)];
 
   const serverLateReason = extractLateSubmissionReason(report);
   const lateReason = serverLateReason || String(fallbackLateReason || '').trim();
 
   return {
-    tasks: tasks.length > 0 ? tasks : [emptyTask()],
+    tasks,
     remarks: report?.morning?.remarks || '',
     lateSubmissionReason: lateReason,
   };
@@ -408,6 +438,7 @@ export default function MorningTaskUpdate() {
   const [loadError, setLoadError] = useState(null);
   const [existingReport, setExistingReport] = useState(null);
   const [repeatedTaskCount, setRepeatedTaskCount] = useState(0);
+  const [assignedTasks, setAssignedTasks] = useState([]);
   const [saving, setSaving] = useState(false);
   const [repeating, setRepeating] = useState(false);
   const [lockCheck, setLockCheck] = useState(Date.now());
@@ -419,15 +450,13 @@ export default function MorningTaskUpdate() {
      FORM
   ========================================================== */
 
-  const { register, control, handleSubmit, reset, watch, getValues } = useForm({
+  const { register, handleSubmit, reset, watch, getValues, setValue } = useForm({
     defaultValues: {
       tasks: [emptyTask()],
       remarks: '',
       lateSubmissionReason: getStoredLateReason(todayISO()),
     },
   });
-
-  const { fields, append, remove } = useFieldArray({ control, name: 'tasks' });
 
   const watchedTasks = watch('tasks') || [];
   const lateSubmissionReason = watch('lateSubmissionReason') || '';
@@ -520,9 +549,8 @@ export default function MorningTaskUpdate() {
         }
 
         const repeatedTasks = repeatTasksRef.current;
-        const currentTasks = Array.isArray(report?.morning?.tasks)
-          ? report.morning.tasks.map(mapTaskFromServer)
-          : [];
+        const { own: currentTasks, assigned } = splitServerTasks(report?.morning?.tasks);
+        setAssignedTasks(assigned);
 
         if (
           selectedDate === repeatTargetDateRef.current &&
@@ -536,7 +564,7 @@ export default function MorningTaskUpdate() {
 
           reset({
             ...mapReportToForm(report, reasonToUse),
-            tasks: [...currentTasks, ...copiedTasks],
+            tasks: [mergeOwnTasks([...currentTasks, ...copiedTasks])],
           });
           setRepeatedTaskCount(copiedTasks.length);
           repeatTasksRef.current = null;
@@ -604,28 +632,19 @@ export default function MorningTaskUpdate() {
       }
 
       const currentValues = getValues();
-      const currentTasks = (currentValues.tasks || []).filter((task) => {
-        const hasSavedId = Boolean(task?._id);
-        const hasText = [
-          task?.title,
-          task?.description,
-          task?.expectedCompletion,
-          task?.remarks,
-        ].some((value) => String(value || '').trim());
-        const hasNonDefaultHours =
-          String(task?.estimatedTimeHours ?? '').trim() !== '' &&
-          Number(task.estimatedTimeHours) !== 1;
-
-        return hasSavedId || hasText || hasNonDefaultHours;
-      });
+      const currentMain = (currentValues.tasks || [])[0];
+      const currentHasText = Boolean(normalizeTaskText(currentMain?.title));
+      const mergedMain = mergeOwnTasks(
+        currentHasText ? [currentMain, ...copiedTasks] : copiedTasks
+      );
 
       reset({
         ...currentValues,
-        tasks: [...currentTasks, ...copiedTasks],
+        tasks: [mergedMain],
       });
       setRepeatedTaskCount((count) => count + copiedTasks.length);
       toast.success(
-        `Copied ${copiedTasks.length} task${copiedTasks.length === 1 ? '' : 's'} from ${previousDate}.`
+        `Copied ${countTasks(joinTaskTexts(copiedTasks.map((t) => t.title)))} task${copiedTasks.length === 1 ? '' : 's'} from ${previousDate}.`
       );
     } catch (err) {
       toast.error(
@@ -646,7 +665,12 @@ export default function MorningTaskUpdate() {
       const title = String(task?.title || '').trim();
       const hours = Number(task?.estimatedTimeHours);
 
-      return title.length > 0 && Number.isFinite(hours) && hours >= 0.25 && hours <= 24;
+      return (
+        normalizeTaskText(title).length > 0 &&
+        Number.isFinite(hours) &&
+        hours >= 0.25 &&
+        hours <= 24
+      );
     });
   }, []);
 
@@ -661,8 +685,8 @@ export default function MorningTaskUpdate() {
 
       const validTasks = getValidTasks(values);
 
-      if (validTasks.length === 0) {
-        toast.error('Please add at least one valid task with a title and estimated time.');
+      if (validTasks.length === 0 && assignedTasks.length === 0) {
+        toast.error('Please enter your tasks and an estimated time.');
         return false;
       }
 
@@ -693,7 +717,7 @@ export default function MorningTaskUpdate() {
 
       return true;
     },
-    [getValidTasks]
+    [getValidTasks, assignedTasks]
   );
 
   /* ==========================================================
@@ -763,9 +787,9 @@ export default function MorningTaskUpdate() {
       const validTasks = getValidTasks(values);
 
       /* Convert hours to backend minutes. */
-      const formattedTasks = validTasks.map((task) => ({
+      const formattedTasks = [...validTasks, ...assignedTasks].map((task) => ({
         ...(task?._id ? { _id: task._id } : {}),
-        title: String(task.title || '').trim(),
+        title: normalizeTaskText(task.title),
         description: String(task.description || '').trim(),
         priority: task.priority || 'Medium',
         expectedCompletion: String(task.expectedCompletion || '').trim(),
@@ -839,6 +863,7 @@ export default function MorningTaskUpdate() {
 
       /* Reset form WITHOUT losing the reason. */
       reset(mapReportToForm(report, reasonToDisplay));
+      if (report) setAssignedTasks(splitServerTasks(report?.morning?.tasks).assigned);
 
       if (submit) {
         if (lateSubmissionAllowed) {
@@ -876,9 +901,11 @@ export default function MorningTaskUpdate() {
   ========================================================== */
 
   const validWatchedTasks = getValidTasks({ tasks: watchedTasks });
-  const totalTasks = validWatchedTasks.length;
+  const totalTasks =
+    validWatchedTasks.reduce((sum, task) => sum + countTasks(task.title), 0) +
+    assignedTasks.length;
 
-  const totalHours = validWatchedTasks.reduce(
+  const totalHours = [...validWatchedTasks, ...assignedTasks].reduce(
     (sum, task) => sum + (Number(task.estimatedTimeHours) || 0),
     0
   );
@@ -1033,62 +1060,46 @@ export default function MorningTaskUpdate() {
                 <FiRepeat className="h-4 w-4" />
                 {repeating ? 'Repeating...' : 'Repeat Previous Day'}
               </button>
-
-              <button
-                type="button"
-                disabled={saving || !canEditTasks}
-                onClick={() => append(emptyTask())}
-                className="mt-btn-ghost"
-              >
-                <FiPlus className="h-4 w-4" /> Add Task
-              </button>
             </div>
           </div>
 
-          {/* Tasks */}
-          {fields.map((field, idx) => {
-            const hint = hoursHint(watchedTasks?.[idx]?.estimatedTimeHours);
+          {/* Tasks: ONE column, numbered Task 1, Task 2, ... */}
+          {(() => {
+            const hint = hoursHint(watchedTasks?.[0]?.estimatedTimeHours);
+            const setTitle = (text) =>
+              setValue('tasks.0.title', text, { shouldDirty: true, shouldTouch: true });
 
             return (
-              <div key={field.id} className="mt-card mt-rise p-4 space-y-3" style={{ animationDelay: `${Math.min(idx, 5) * 40}ms` }}>
-                <input type="hidden" {...register(`tasks.${idx}._id`)} />
+              <div className="mt-card mt-rise p-4 space-y-3">
+                <input type="hidden" {...register('tasks.0._id')} />
 
-                <div className="flex items-center justify-between">
-                  <span className="mt-num">Task {idx + 1}</span>
-
-                  {fields.length > 1 && (
-                    <button
-                      type="button"
-                      disabled={!canEditTasks || saving}
-                      onClick={() => remove(idx)}
-                      className="mt-remove"
-                      aria-label={`Remove task ${idx + 1}`}
-                      title="Remove task"
-                    >
-                      <FiTrash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                <div>
+                  <label htmlFor="mt-title-0" className="mt-label">
+                    Tasks <span className="text-red-600">*</span>
+                  </label>
+                  <textarea
+                    id="mt-title-0"
+                    rows={8}
+                    readOnly={readOnly}
+                    className="mt-input"
+                    placeholder={'Task 1: Develop login API\nTask 2: Fix dashboard bug\nTask 3: Team stand-up'}
+                    {...register('tasks.0.title')}
+                    onFocus={(e) => handleTaskFocus(e, setTitle)}
+                    onKeyDown={(e) => handleTaskKeyDown(e, setTitle)}
+                  />
+                  <p className="text-xs text-navy-400 mt-1">
+                    Write all your tasks here. Press Enter to start the next numbered task.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-                  <div className="sm:col-span-3">
-                    <label htmlFor={`mt-title-${idx}`} className="mt-label">Task title</label>
-                    <input
-                      id={`mt-title-${idx}`}
-                      readOnly={readOnly}
-                      className="mt-input"
-                      placeholder="e.g. Develop login API"
-                      {...register(`tasks.${idx}.title`)}
-                    />
-                  </div>
-
-                  <div className="sm:col-span-1">
-                    <label htmlFor={`mt-priority-${idx}`} className="mt-label">Priority</label>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="mt-priority-0" className="mt-label">Priority</label>
                     <select
-                      id={`mt-priority-${idx}`}
+                      id="mt-priority-0"
                       disabled={readOnly}
                       className="mt-input"
-                      {...register(`tasks.${idx}.priority`)}
+                      {...register('tasks.0.priority')}
                     >
                       <option value="Low">Low</option>
                       <option value="Medium">Medium</option>
@@ -1098,12 +1109,12 @@ export default function MorningTaskUpdate() {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label htmlFor={`mt-hours-${idx}`} className="mt-label">
-                      Estimated time {hint && <span className="font-normal text-navy-400">({hint})</span>}
+                    <label htmlFor="mt-hours-0" className="mt-label">
+                      Total estimated time {hint && <span className="font-normal text-navy-400">({hint})</span>}
                     </label>
                     <div className="relative">
                       <input
-                        id={`mt-hours-${idx}`}
+                        id="mt-hours-0"
                         type="number"
                         min="0.25"
                         max="24"
@@ -1111,7 +1122,7 @@ export default function MorningTaskUpdate() {
                         readOnly={readOnly}
                         className="mt-input pr-12"
                         placeholder="Hours"
-                        {...register(`tasks.${idx}.estimatedTimeHours`)}
+                        {...register('tasks.0.estimatedTimeHours')}
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-navy-400 pointer-events-none">
                         hrs
@@ -1119,42 +1130,54 @@ export default function MorningTaskUpdate() {
                     </div>
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label htmlFor={`mt-desc-${idx}`} className="mt-label">Description (optional)</label>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="mt-due-0" className="mt-label">Due by</label>
                     <input
-                      id={`mt-desc-${idx}`}
-                      readOnly={readOnly}
-                      className="mt-input"
-                      placeholder="What will you do?"
-                      {...register(`tasks.${idx}.description`)}
-                    />
-                  </div>
-
-                  <div className="sm:col-span-1">
-                    <label htmlFor={`mt-due-${idx}`} className="mt-label">Due by</label>
-                    <input
-                      id={`mt-due-${idx}`}
+                      id="mt-due-0"
                       readOnly={readOnly}
                       className="mt-input"
                       placeholder="e.g. 5 PM"
-                      {...register(`tasks.${idx}.expectedCompletion`)}
+                      {...register('tasks.0.expectedCompletion')}
                     />
                   </div>
 
-                  <div className="sm:col-span-2">
-                    <label htmlFor={`mt-remarks-${idx}`} className="mt-label">Remarks (optional)</label>
+                  <div className="sm:col-span-3">
+                    <label htmlFor="mt-desc-0" className="mt-label">Description (optional)</label>
                     <input
-                      id={`mt-remarks-${idx}`}
+                      id="mt-desc-0"
+                      readOnly={readOnly}
+                      className="mt-input"
+                      placeholder="What will you do?"
+                      {...register('tasks.0.description')}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label htmlFor="mt-remarks-0" className="mt-label">Remarks (optional)</label>
+                    <input
+                      id="mt-remarks-0"
                       readOnly={readOnly}
                       className="mt-input"
                       placeholder="Anything to note"
-                      {...register(`tasks.${idx}.remarks`)}
+                      {...register('tasks.0.remarks')}
                     />
                   </div>
                 </div>
               </div>
             );
-          })}
+          })()}
+
+          {assignedTasks.length > 0 && (
+            <div className="mt-card p-4 space-y-2">
+              <p className="text-sm font-semibold text-navy-800">Tasks assigned to you</p>
+              {assignedTasks.map((task, i) => (
+                <div key={task._id || i} className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm">
+                  <p className="font-medium text-navy-800 whitespace-pre-wrap break-words">{task.title}</p>
+                  <p className="text-xs text-navy-400">Estimated: {hoursHint(task.estimatedTimeHours) || '-'}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Overall remarks */}
           <div className="mt-card p-4">

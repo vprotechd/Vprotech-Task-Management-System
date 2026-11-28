@@ -618,6 +618,7 @@ export default function EmployeeDetail() {
           font-weight: 700;
           line-height: 1.5;
           overflow-wrap: anywhere;
+          white-space: pre-wrap;
         }
 
         .ed-task-description {

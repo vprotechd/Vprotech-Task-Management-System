@@ -331,6 +331,7 @@ export default function MyEveningTask() {
           font-weight: 700;
           line-height: 1.5;
           overflow-wrap: anywhere;
+          white-space: pre-wrap;
         }
 
         .mmt-planned-time {
