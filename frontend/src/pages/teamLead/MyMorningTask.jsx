@@ -296,6 +296,7 @@ const emptyTask = () => ({
   title: '',
   description: '',
   priority: 'Medium',
+  priorityTask: '',
   expectedCompletion: '',
   estimatedTimeHours: '',
   remarks: '',
@@ -317,6 +318,7 @@ function mapReportTask(task) {
     title: task?.title || '',
     description: task?.description || '',
     priority: task?.priority || 'Medium',
+    priorityTask: task?.priorityTask || '',
     expectedCompletion: task?.expectedCompletion || '',
     estimatedTimeHours: minutesToDecimalHours(task?.estimatedTimeMinutes),
     remarks: task?.remarks || '',
@@ -759,6 +761,18 @@ export default function MyMorningTask() {
                             <option>High</option>
                             <option>Urgent</option>
                           </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                            Priority Task
+                          </label>
+
+                          <input
+                            className="mmt-input"
+                            placeholder="Which task should be prioritized?"
+                            {...register('tasks.0.priorityTask')}
+                          />
                         </div>
 
                         <div>

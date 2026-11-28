@@ -90,7 +90,13 @@ describe('Morning -> Evening task workflow', () => {
       .send({
         date: DATE,
         tasks: [
-          { taskRef: taskA._id, status: 'Completed', completionPercentage: 100, actualTimeSpentMinutes: 60 },
+          {
+            taskRef: taskA._id,
+            status: 'Completed',
+            completionPercentage: 100,
+            actualTimeSpentMinutes: 60,
+            priorityTask: 'Task A',
+          },
           { taskRef: taskB._id, status: 'Partially Completed', completionPercentage: 50, actualTimeSpentMinutes: 40 },
         ],
         submit: true,
@@ -99,6 +105,7 @@ describe('Morning -> Evening task workflow', () => {
     expect(eveningRes.status).toBe(200);
     expect(eveningRes.body.data.report.status).toBe('evening_submitted');
     expect(eveningRes.body.data.report.summary.completionPercentage).toBe(75); // (100+50)/2
+    expect(eveningRes.body.data.report.evening.tasks[0].priorityTask).toBe('Task A');
   });
 
   test('morning tasks lock once evening has been submitted', async () => {

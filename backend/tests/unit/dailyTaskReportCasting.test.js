@@ -17,6 +17,24 @@ describe('DailyTaskReport morning/evening task linkage', () => {
     { title: 'Task B', estimatedTimeMinutes: 90 },
   ];
 
+  test('casts the selected priority task onto the morning task', () => {
+    const report = new DailyTaskReport({
+      employee: new mongoose.Types.ObjectId(),
+      department: new mongoose.Types.ObjectId(),
+      taskDate: new Date(),
+      morning: {
+        tasks: [{
+          title: 'Task A\nTask B',
+          priorityTask: 'Task B',
+          estimatedTimeMinutes: 90,
+        }],
+      },
+    });
+
+    expect(report.morning.tasks[0].priorityTask).toBe('Task B');
+    expect(report.validateSync()).toBeUndefined();
+  });
+
   test('plain input objects never receive an _id (this is the trap)', () => {
     new DailyTaskReport({
       employee: new mongoose.Types.ObjectId(),
@@ -42,11 +60,13 @@ describe('DailyTaskReport morning/evening task linkage', () => {
       status: 'Completed',
       completionPercentage: 100,
       actualTimeSpentMinutes: 60,
+      priorityTask: 'Task A',
     }));
 
     const err = report.validateSync();
     expect(err).toBeUndefined();
     expect(String(report.evening.tasks[0].taskRef)).toBe(String(report.morning.tasks[0]._id));
+    expect(report.evening.tasks[0].priorityTask).toBe('Task A');
   });
 
   test('building evening.tasks from the ORIGINAL plain-object array fails validation (the exact bug this guards against)', () => {

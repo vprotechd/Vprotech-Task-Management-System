@@ -9,6 +9,7 @@ import {
 } from 'react-icons/fi';
 
 import axiosClient from '../../api/axiosClient';
+import useAuth from '../../hooks/useAuth';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
 import {
@@ -18,6 +19,9 @@ import {
 
 export default function TaskDetail() {
   const { id } = useParams();
+  const { role } = useAuth();
+  const backPath = role === 'team_lead' ? '/team-lead/my-task-history' : '/employee/my-tasks';
+  const backLabel = role === 'team_lead' ? 'Back to My Task History' : 'Back to My Tasks';
 
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -92,11 +96,11 @@ export default function TaskDetail() {
     return (
       <div className="max-w-4xl mx-auto space-y-5">
         <Link
-          to="/employee/my-tasks"
+          to={backPath}
           className="inline-flex items-center gap-1 text-sm text-navy-500 hover:text-navy-800"
         >
           <FiArrowLeft className="h-4 w-4" />
-          Back to My Tasks
+          {backLabel}
         </Link>
 
         <div className="card p-6">
@@ -127,11 +131,11 @@ export default function TaskDetail() {
           </p>
 
           <Link
-            to="/employee/my-tasks"
+            to={backPath}
             className="inline-flex items-center gap-1 mt-4 text-sm text-blue-600 hover:text-blue-800"
           >
             <FiArrowLeft className="h-4 w-4" />
-            Back to My Tasks
+            {backLabel}
           </Link>
         </div>
       </div>
@@ -171,11 +175,11 @@ export default function TaskDetail() {
 
       {/* BACK BUTTON */}
       <Link
-        to="/employee/my-tasks"
+        to={backPath}
         className="inline-flex items-center gap-1 text-sm text-navy-500 hover:text-navy-800"
       >
         <FiArrowLeft className="h-4 w-4" />
-        Back to My Tasks
+        {backLabel}
       </Link>
 
 
@@ -347,6 +351,22 @@ export default function TaskDetail() {
                     <p className="text-sm text-navy-500 mt-2 italic">
                       "{task.remarks}"
                     </p>
+                  )}
+
+
+                  {/* COMPLETED TASKS IN DETAIL */}
+                  {evening?.completedTasksDetail && (
+                    <div className="mt-3 p-3 rounded-lg bg-blue-50 border border-blue-100">
+
+                      <p className="text-xs font-medium text-navy-400 mb-1">
+                        Completed Tasks in Detail
+                      </p>
+
+                      <p className="text-sm text-navy-700 whitespace-pre-wrap break-words">
+                        {evening.completedTasksDetail}
+                      </p>
+
+                    </div>
                   )}
 
 

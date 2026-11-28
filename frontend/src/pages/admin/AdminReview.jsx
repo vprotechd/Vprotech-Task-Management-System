@@ -705,6 +705,12 @@ function ReviewDetail({ id }) {
                           </p>
                         )}
 
+                        {task?.priorityTask && (
+                          <p className="text-sm text-navy-600 mt-1">
+                            Priority task: {task.priorityTask}
+                          </p>
+                        )}
+
                       </div>
 
 
@@ -807,6 +813,12 @@ function ReviewDetail({ id }) {
 
                     </div>
 
+
+                    {evening?.priorityTask && (
+                      <p className="text-sm text-navy-600 mt-2">
+                        Evening priority task: {evening.priorityTask}
+                      </p>
+                    )}
 
                     {/* Remarks */}
 

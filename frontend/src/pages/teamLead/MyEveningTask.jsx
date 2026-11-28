@@ -40,6 +40,7 @@ export default function MyEveningTask() {
   const [report, setReport] = useState(null);
   const [saving, setSaving] = useState(false);
   const [editTasks, setEditTasks] = useState(false);
+  const [detailErrors, setDetailErrors] = useState({});
 
   const { register, handleSubmit, reset, setValue, watch } = useForm({
     defaultValues: {
@@ -52,6 +53,7 @@ export default function MyEveningTask() {
     setLoading(true);
     setLoadError(null);
     setEditTasks(false);
+    setDetailErrors({});
 
     try {
       const { data: res } = await axiosClient.get('/tasks/day', {
@@ -77,6 +79,7 @@ export default function MyEveningTask() {
               taskRef: t._id,
               title: t.title,
               estimatedTimeMinutes: t.estimatedTimeMinutes,
+              priorityTask: existing?.priorityTask || t.priorityTask || '',
               status: existing?.status || 'Completed',
               completionPercentage: existing
                 ? existing.completionPercentage
@@ -84,7 +87,8 @@ export default function MyEveningTask() {
               actualTimeSpentMinutes: existing
                 ? existing.actualTimeSpentMinutes
                 : t.estimatedTimeMinutes,
-              remarks: existing?.remarks || ''
+              remarks: existing?.remarks || '',
+              completedTasksDetail: existing?.completedTasksDetail || ''
             };
           }),
           remarks: r.evening?.remarks || ''
@@ -124,6 +128,20 @@ export default function MyEveningTask() {
     (isSubmitted || isApproved) && !editTasks;
 
   const onSave = async (values, submit) => {
+    // "Completed Tasks in Detail" is required on final submit for every task
+    // that was (fully or partly) completed. Drafts may leave it empty.
+    if (submit) {
+      const missing = {};
+      values.entries.forEach((e, i) => {
+        if (e.status !== 'Not Completed' && !String(e.completedTasksDetail || '').trim()) missing[i] = true;
+      });
+      if (Object.keys(missing).length > 0) {
+        setDetailErrors(missing);
+        toast.error('Please fill "Completed Tasks in Detail" for every task you worked on.');
+        return;
+      }
+    }
+    setDetailErrors({});
     setSaving(true);
 
     try {
@@ -134,7 +152,9 @@ export default function MyEveningTask() {
           status: e.status,
           completionPercentage: Number(e.completionPercentage),
           actualTimeSpentMinutes: Number(e.actualTimeSpentMinutes),
-          remarks: e.remarks
+          priorityTask: String(e.priorityTask || '').trim(),
+          remarks: e.remarks,
+          completedTasksDetail: String(e.completedTasksDetail || '').trim()
         })),
         remarks: values.remarks,
         submit
@@ -896,6 +916,16 @@ export default function MyEveningTask() {
 
                 <div className="mmt-field-grid">
                   <div className="mmt-field">
+                    <label>Priority Task</label>
+
+                    <input
+                      className="mmt-input"
+                      placeholder="Which task should be prioritized?"
+                      {...register(`entries.${idx}.priorityTask`)}
+                    />
+                  </div>
+
+                  <div className="mmt-field">
                     <label>Completion Status</label>
 
                     <select
@@ -962,6 +992,43 @@ export default function MyEveningTask() {
                       {...register(`entries.${idx}.remarks`)}
                     />
                   </div>
+                </div>
+
+                <div className="mmt-field" style={{ marginTop: '0.75rem' }}>
+                  <label>
+                    Completed Tasks in Detail
+                    {entry?.status !== 'Not Completed' && (
+                      <span style={{ color: '#ef4444' }}> *</span>
+                    )}
+                  </label>
+
+                  <textarea
+                    className="mmt-input"
+                    rows={4}
+                    maxLength={5000}
+                    style={{
+                      height: 'auto',
+                      padding: '0.6rem 0.8rem',
+                      resize: 'vertical',
+                      ...(detailErrors[idx] ? { borderColor: '#ef4444' } : {})
+                    }}
+                    placeholder="Describe in detail the work you actually completed: work performed, progress made and completion details"
+                    {...register(`entries.${idx}.completedTasksDetail`, {
+                      onChange: () =>
+                        setDetailErrors((prev) => {
+                          if (!prev[idx]) return prev;
+                          const next = { ...prev };
+                          delete next[idx];
+                          return next;
+                        })
+                    })}
+                  />
+
+                  {detailErrors[idx] && (
+                    <p className="mmt-field-hint" style={{ color: '#dc2626' }}>
+                      Please describe the tasks you completed.
+                    </p>
+                  )}
                 </div>
               </div>
             ))}

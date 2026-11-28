@@ -25,12 +25,22 @@ describe.each([['emp@test.com', 'employee'], ['tl@test.com', 'team lead']])(
       const morning = await request(app)
         .post('/api/tasks/morning')
         .set('Authorization', `Bearer ${token}`)
-        .send({ date: DATE, tasks: [{ title: NUMBERED, estimatedTimeMinutes: 180 }], submit: true });
+        .send({
+          date: DATE,
+          tasks: [{
+            title: NUMBERED,
+            priority: 'High',
+            priorityTask: 'Task 2: Fix dashboard bug',
+            estimatedTimeMinutes: 180,
+          }],
+          submit: true,
+        });
 
       expect(morning.status).toBe(200);
       const tasks = morning.body.data.report.morning.tasks;
       expect(tasks).toHaveLength(1);
       expect(tasks[0].title).toBe(NUMBERED);
+      expect(tasks[0].priorityTask).toBe('Task 2: Fix dashboard bug');
 
       const day = await request(app)
         .get('/api/tasks/day')
@@ -38,6 +48,7 @@ describe.each([['emp@test.com', 'employee'], ['tl@test.com', 'team lead']])(
         .set('Authorization', `Bearer ${token}`);
       expect(day.status).toBe(200);
       expect(day.body.data.report.morning.tasks[0].title).toBe(NUMBERED);
+      expect(day.body.data.report.morning.tasks[0].priorityTask).toBe('Task 2: Fix dashboard bug');
 
       const evening = await request(app)
         .post('/api/tasks/evening')

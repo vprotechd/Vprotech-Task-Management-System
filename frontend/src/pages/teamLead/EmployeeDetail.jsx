@@ -1089,6 +1089,12 @@ export default function EmployeeDetail() {
                       </p>
                     )}
 
+                    {task.priorityTask && (
+                      <p className="ed-task-description">
+                        Priority task: {task.priorityTask}
+                      </p>
+                    )}
+
                     <div className="ed-task-meta">
                       <span className="ed-meta-item">
                         <FiCalendar />

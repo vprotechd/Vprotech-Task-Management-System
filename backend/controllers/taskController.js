@@ -979,7 +979,7 @@ const submitMorningTasks =
         if (!submit) {
           throw new ApiError(
             400,
-            'Morning tasks are locked after 10:15 AM. Submit the update with a reason to unlock editing for the rest of the day.'
+            'Morning tasks are locked after 10:10 AM. Submit the update with a reason to unlock editing for the rest of the day.'
           );
         }
 
@@ -994,7 +994,7 @@ const submitMorningTasks =
         if (!lateReason) {
           throw new ApiError(
             400,
-            'A reason is required to submit the morning update after 10:15 AM.'
+            'A reason is required to submit the morning update after 10:10 AM.'
           );
         }
 
@@ -1129,6 +1129,9 @@ const submitMorningTasks =
               priority:
                 task.priority ||
                 'Medium',
+
+              priorityTask:
+                task.priorityTask || '',
 
               expectedCompletion:
                 task.expectedCompletion ||
@@ -1293,7 +1296,7 @@ const submitMorningTasks =
         else if (isLateWindow) {
 
           message =
-            `${employee.fullName} submitted their morning update for ${date} late (after 10:15 AM). Reason: ${lateReason}`;
+            `${employee.fullName} submitted their morning update for ${date} late (after 10:10 AM). Reason: ${lateReason}`;
 
         }
 
@@ -1628,8 +1631,18 @@ const submitEveningTasks =
                 task.actualTimeSpentMinutes
               ),
 
+            priorityTask:
+              typeof task.priorityTask === 'string'
+                ? task.priorityTask.trim()
+                : '',
+
             remarks:
               task.remarks || '',
+
+            completedTasksDetail:
+              typeof task.completedTasksDetail === 'string'
+                ? task.completedTasksDetail.trim()
+                : '',
           })
         );
 

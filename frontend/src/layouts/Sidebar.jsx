@@ -34,6 +34,7 @@ const TEAM_LEAD_LINKS = [
   { to: '/team-lead/dashboard', label: 'Dashboard', icon: FiGrid },
   { to: '/team-lead/my-morning-task', label: 'My Morning Task', icon: FiSunrise },
   { to: '/team-lead/my-evening-task', label: 'My Evening Task', icon: FiSunset },
+  { to: '/team-lead/my-task-history', label: 'My Task History', icon: FiList },
   { to: '/team-lead/employees', label: 'My Employees', icon: FiUsers },
   { to: '/team-lead/morning-updates', label: 'Morning Updates', icon: FiSunrise },
   { to: '/team-lead/evening-updates', label: 'Evening Updates', icon: FiSunset },

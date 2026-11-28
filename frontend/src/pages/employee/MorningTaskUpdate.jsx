@@ -208,6 +208,7 @@ const emptyTask = () => ({
   title: '',
   description: '',
   priority: 'Medium',
+  priorityTask: '',
   expectedCompletion: '',
   estimatedTimeHours: 1,
   remarks: '',
@@ -283,7 +284,7 @@ function isMorningTaskLocked(date) {
 }
 
 function cutoffLabel() {
-  return '10:15 AM';
+  return '10:10 AM';
 }
 
 /* ============================================================
@@ -372,6 +373,7 @@ function mapTaskFromServer(task) {
     title: task?.title || '',
     description: task?.description || '',
     priority: task?.priority || 'Medium',
+    priorityTask: task?.priorityTask || '',
     expectedCompletion: task?.expectedCompletion || '',
     estimatedTimeHours: minutesToHours(task?.estimatedTimeMinutes),
     remarks: task?.remarks || '',
@@ -792,6 +794,7 @@ export default function MorningTaskUpdate() {
         title: normalizeTaskText(task.title),
         description: String(task.description || '').trim(),
         priority: task.priority || 'Medium',
+        priorityTask: String(task.priorityTask || '').trim(),
         expectedCompletion: String(task.expectedCompletion || '').trim(),
         estimatedTimeMinutes: hoursToMinutes(task.estimatedTimeHours),
         remarks: String(task.remarks || '').trim(),
@@ -1093,7 +1096,7 @@ export default function MorningTaskUpdate() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
                     <label htmlFor="mt-priority-0" className="mt-label">Priority</label>
                     <select
                       id="mt-priority-0"
@@ -1108,7 +1111,18 @@ export default function MorningTaskUpdate() {
                     </select>
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
+                    <label htmlFor="mt-priority-task-0" className="mt-label">Priority Task</label>
+                    <input
+                      id="mt-priority-task-0"
+                      readOnly={readOnly}
+                      className="mt-input"
+                      placeholder="Which task should be prioritized?"
+                      {...register('tasks.0.priorityTask')}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
                     <label htmlFor="mt-hours-0" className="mt-label">
                       Total estimated time {hint && <span className="font-normal text-navy-400">({hint})</span>}
                     </label>
@@ -1130,7 +1144,7 @@ export default function MorningTaskUpdate() {
                     </div>
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
                     <label htmlFor="mt-due-0" className="mt-label">Due by</label>
                     <input
                       id="mt-due-0"

@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fi';
 
 import axiosClient from '../../api/axiosClient';
+import useAuth from '../../hooks/useAuth';
 import DataTable from '../../components/DataTable';
 import Pagination from '../../components/Pagination';
 import StatusBadge from '../../components/StatusBadge';
@@ -190,6 +191,9 @@ const STATUS_OPTIONS = [
 ];
 
 export default function MyTasks() {
+  const { user, role } = useAuth();
+  const isTeamLead = role === 'team_lead';
+  const detailBase = isTeamLead ? '/team-lead/my-task-history' : '/employee/my-tasks';
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -212,6 +216,7 @@ export default function MyTasks() {
           params: {
             page,
             limit,
+            employeeId: isTeamLead ? user?._id : undefined,
             status: status || undefined,
             from: from || undefined,
             to: to || undefined,
@@ -240,7 +245,7 @@ export default function MyTasks() {
     return () => {
       active = false;
     };
-  }, [page, status, from, to]);
+  }, [page, status, from, to, isTeamLead, user?._id]);
 
   const resetFilters = () => {
     setFrom('');
@@ -289,7 +294,7 @@ export default function MyTasks() {
       label: 'Status',
       render: (r) => <StatusBadge status={r.status} />,
     },
-    {
+    ...(isTeamLead ? [] : [{
       key: 'repeat',
       label: 'Actions',
       render: (r) => (
@@ -323,7 +328,7 @@ export default function MyTasks() {
           <span className="text-navy-300">—</span>
         )
       ),
-    },
+    }]),
   ];
 
   const activeFilters = [status, from, to].filter(Boolean).length;
@@ -342,12 +347,12 @@ export default function MyTasks() {
             <div className="flex items-center gap-2 mb-2 text-sky-300">
               <FiClipboard className="h-5 w-5" />
               <span className="text-xs font-semibold uppercase tracking-wider">
-                Employee Workspace
+                {isTeamLead ? 'Team Lead Workspace' : 'Employee Workspace'}
               </span>
             </div>
 
             <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-              My Tasks
+              {isTeamLead ? 'My Task History' : 'My Tasks'}
             </h2>
 
             <p className="text-sm text-slate-300 mt-2 max-w-xl">
@@ -516,7 +521,7 @@ export default function MyTasks() {
           columns={columns}
           rows={reports}
           loading={loading}
-          onRowClick={(r) => navigate(`/employee/my-tasks/${r._id}`)}
+          onRowClick={(r) => navigate(`${detailBase}/${r._id}`)}
           emptyTitle="No task history found"
           emptyDescription="Try adjusting your filters or check back after submitting a morning update."
         />

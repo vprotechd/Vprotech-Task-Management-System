@@ -310,6 +310,17 @@ export default function App() {
               element={<MyEveningTask />}
             />
 
+            {/* Team Lead own task history */}
+            <Route
+              path="my-task-history"
+              element={<MyTasks />}
+            />
+
+            <Route
+              path="my-task-history/:id"
+              element={<TaskDetail />}
+            />
+
             {/* Employees */}
             <Route
               path="employees"

@@ -199,6 +199,7 @@ export default function EveningTaskUpdate() {
   const [loadError, setLoadError] = useState(null);
   const [report, setReport] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [detailErrors, setDetailErrors] = useState({});
 
   // When today's evening update is already submitted (or approved),
   // default to showing the success summary instead of the form -
@@ -213,6 +214,7 @@ export default function EveningTaskUpdate() {
     setLoading(true);
     setLoadError(null);
     setEditTasks(false);
+    setDetailErrors({});
     try {
       const { data: res } = await axiosClient.get('/tasks/day', { params: { date: d } });
       const r = res.data.report;
@@ -226,11 +228,13 @@ export default function EveningTaskUpdate() {
             return {
               taskRef: t._id,
               title: t.title,
+              priorityTask: existing?.priorityTask || t.priorityTask || '',
               estimatedTimeMinutes: t.estimatedTimeMinutes,
               status: existing?.status || 'Completed',
               completionPercentage: existing ? existing.completionPercentage : 100,
               actualTimeSpentMinutes: existing ? existing.actualTimeSpentMinutes : t.estimatedTimeMinutes,
               remarks: existing?.remarks || '',
+              completedTasksDetail: existing?.completedTasksDetail || '',
             };
           }),
           remarks: r.evening?.remarks || '',
@@ -265,6 +269,20 @@ export default function EveningTaskUpdate() {
   const showSuccessSummary = (isSubmitted || isApproved) && !editTasks;
 
   const onSave = async (values, submit) => {
+    // "Completed Tasks in Detail" is required on final submit for every task
+    // that was (fully or partly) completed. Drafts may leave it empty.
+    if (submit) {
+      const missing = {};
+      values.entries.forEach((e, i) => {
+        if (e.status !== 'Not Completed' && !String(e.completedTasksDetail || '').trim()) missing[i] = true;
+      });
+      if (Object.keys(missing).length > 0) {
+        setDetailErrors(missing);
+        toast.error('Please fill "Completed Tasks in Detail" for every task you worked on.');
+        return;
+      }
+    }
+    setDetailErrors({});
     setSaving(true);
     try {
       const { data: res } = await axiosClient.post('/tasks/evening', {
@@ -274,7 +292,9 @@ export default function EveningTaskUpdate() {
           status: e.status,
           completionPercentage: Number(e.completionPercentage),
           actualTimeSpentMinutes: Number(e.actualTimeSpentMinutes),
+          priorityTask: String(e.priorityTask || '').trim(),
           remarks: e.remarks,
+          completedTasksDetail: String(e.completedTasksDetail || '').trim(),
         })),
         remarks: values.remarks,
         submit,
@@ -426,6 +446,16 @@ export default function EveningTaskUpdate() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                  <div className="sm:col-span-6">
+                    <label htmlFor={`et-priority-task-${idx}`} className="et-label">Priority Task</label>
+                    <input
+                      id={`et-priority-task-${idx}`}
+                      className="et-input"
+                      placeholder="Which task should be prioritized?"
+                      {...register(`entries.${idx}.priorityTask`)}
+                    />
+                  </div>
+
                   <div className="sm:col-span-2">
                     <label htmlFor={`et-status-${idx}`} className="et-label">Status</label>
                     <select
@@ -476,6 +506,32 @@ export default function EveningTaskUpdate() {
                       placeholder="Anything to note"
                       {...register(`entries.${idx}.remarks`)}
                     />
+                  </div>
+
+                  <div className="sm:col-span-6">
+                    <label htmlFor={`et-detail-${idx}`} className="et-label">
+                      Completed Tasks in Detail
+                      {entry?.status !== 'Not Completed' && <span className="text-red-500"> *</span>}
+                    </label>
+                    <textarea
+                      id={`et-detail-${idx}`}
+                      rows={4}
+                      maxLength={5000}
+                      className="et-input"
+                      style={detailErrors[idx] ? { borderColor: '#ef4444' } : undefined}
+                      placeholder="Describe in detail the work you actually completed: work performed, progress made and completion details"
+                      {...register(`entries.${idx}.completedTasksDetail`, {
+                        onChange: () => setDetailErrors((prev) => {
+                          if (!prev[idx]) return prev;
+                          const next = { ...prev };
+                          delete next[idx];
+                          return next;
+                        }),
+                      })}
+                    />
+                    {detailErrors[idx] && (
+                      <p className="text-xs text-red-600 mt-1">Please describe the tasks you completed.</p>
+                    )}
                   </div>
                 </div>
               </div>

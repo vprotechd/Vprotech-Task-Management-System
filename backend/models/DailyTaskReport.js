@@ -27,6 +27,12 @@ const morningTaskSchema = new Schema(
       default: 'Medium',
     },
 
+    priorityTask: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+
     expectedCompletion: {
       type: String,
       trim: true,
@@ -117,7 +123,24 @@ const eveningTaskSchema = new Schema(
       min: 0,
     },
 
+    priorityTask: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+
     remarks: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+
+    /*
+     * Detailed description of the work actually completed for this
+     * task (work performed, progress made, completion details).
+     * Linked to the morning task through taskRef.
+     */
+    completedTasksDetail: {
       type: String,
       trim: true,
       default: '',
