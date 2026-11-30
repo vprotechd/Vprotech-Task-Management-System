@@ -1,6 +1,6 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 const { connect, closeDatabase, clearDatabase } = require('./setup');
-const { createDepartment, createUser, loginAs, request, app } = require('./helpers');
+const { createDepartment, createUser, loginAs, approveMorning, request, app } = require('./helpers');
 
 beforeAll(async () => { await connect(); });
 afterEach(async () => { await clearDatabase(); });
@@ -50,10 +50,11 @@ describe('Morning -> Evening task workflow', () => {
     const { emp } = await setupEmployeeWithTeamLead();
     const token = await loginAs('emp@test.com');
 
-    await request(app)
+    const morning = await request(app)
       .post('/api/tasks/morning')
       .set('Authorization', `Bearer ${token}`)
       .send({ date: DATE, tasks: [{ title: 'Task A', estimatedTimeMinutes: 60 }], submit: true });
+    await approveMorning(morning.body.data.report._id);
 
     const res = await request(app)
       .post('/api/tasks/evening')
@@ -83,6 +84,7 @@ describe('Morning -> Evening task workflow', () => {
     expect(morningRes.body.data.report.summary.totalPlanned).toBe(2);
 
     const [taskA, taskB] = morningRes.body.data.report.morning.tasks;
+    await approveMorning(morningRes.body.data.report._id);
 
     const eveningRes = await request(app)
       .post('/api/tasks/evening')
@@ -117,6 +119,7 @@ describe('Morning -> Evening task workflow', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ date: DATE, tasks: [{ title: 'Task A', estimatedTimeMinutes: 60 }], submit: true });
     const taskId = morningRes.body.data.report.morning.tasks[0]._id;
+    await approveMorning(morningRes.body.data.report._id);
 
     await request(app)
       .post('/api/tasks/evening')

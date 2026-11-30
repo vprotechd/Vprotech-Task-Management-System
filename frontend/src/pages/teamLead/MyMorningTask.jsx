@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fi';
 
 import axiosClient from '../../api/axiosClient';
+import useAuth from '../../hooks/useAuth';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorState from '../../components/ErrorState';
 import {
@@ -352,7 +353,17 @@ function mergeOwnTasks(own) {
   };
 }
 
+function getTeamLeadCutoff(department) {
+  const identity = `${department?.code || ''} ${department?.name || ''}`.toUpperCase();
+  if (/\bHR\b|HUMAN\s*RESOURCE/.test(identity)) return { hour: 9, minute: 40 };
+  return { hour: 10, minute: 10 };
+}
+
 export default function MyMorningTask() {
+  const { user } = useAuth();
+  const cutoffTime = getTeamLeadCutoff(user?.department);
+  const [lateReason, setLateReason] = useState('');
+  const [clock, setClock] = useState(Date.now());
   const [date, setDate] = useState(todayISO());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -364,6 +375,9 @@ export default function MyMorningTask() {
   const { register, handleSubmit, reset, watch, getValues, setValue } = useForm({
     defaultValues: { tasks: [emptyTask()], remarks: '' },
   });
+  useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const lateSubmissionAllowed = date === todayISO() && (() => { const now = new Date(clock); const cutoff = new Date(clock); cutoff.setHours(cutoffTime.hour, cutoffTime.minute, 0, 0); return now >= cutoff; })();
+  const cutoffLabel = `${cutoffTime.hour % 12 || 12}:${String(cutoffTime.minute).padStart(2, '0')} AM`;
 
   const watchedTasks = watch('tasks');
 
@@ -379,6 +393,7 @@ export default function MyMorningTask() {
       const report = res.data.report;
 
       setExistingReport(report);
+      setLateReason(report?.lateSubmissionReason || '');
 
       if (report && report.morning.tasks.length > 0) {
         const { own, assigned } = splitReportTasks(report.morning.tasks);
@@ -491,6 +506,8 @@ export default function MyMorningTask() {
       return;
     }
 
+    if (submit && lateSubmissionAllowed && lateReason.trim().length < 5) { toast.error('Please enter a reason for late submission (at least 5 characters).'); return; }
+    if (!submit && lateSubmissionAllowed) { toast.error(`Draft saving is unavailable after ${cutoffLabel}. Submit with a reason.`); return; }
     setSaving(true);
 
     try {
@@ -504,7 +521,7 @@ export default function MyMorningTask() {
             estimatedTimeMinutes: hoursToMinutes(estimatedTimeHours),
           })
         ),
-        remarks: values.remarks,
+        lateSubmissionReason: lateSubmissionAllowed ? lateReason.trim() : '',
         submit,
       });
 
@@ -517,6 +534,7 @@ export default function MyMorningTask() {
         tasks: [mergeOwnTasks(saved.own)],
         remarks: res.data.report.morning.remarks || '',
       });
+      if (submit && lateSubmissionAllowed) setLateReason('');
 
       toast.success(
         submit ? 'Morning tasks submitted!' : 'Draft saved.'
@@ -712,9 +730,7 @@ export default function MyMorningTask() {
               <div className="mmt-info mmt-info-blue mt-5">
                 <FiCheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
-                  Write all your tasks in one place, one per line (Task 1,
-                  Task 2, ...). Add the total estimated time; description and
-                  remarks are optional.
+                  Write all your tasks in one place, one per line (Task 1, Task 2, ...). Add the total estimated time.
                 </p>
               </div>
 
@@ -798,41 +814,6 @@ export default function MyMorningTask() {
                           )}
                         </div>
 
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                            Description
-                          </label>
-
-                          <input
-                            className="mmt-input"
-                            placeholder="Add a short task description (optional)"
-                            {...register('tasks.0.description')}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                            Expected Completion
-                          </label>
-
-                          <input
-                            className="mmt-input"
-                            placeholder="e.g. 4:00 PM"
-                            {...register('tasks.0.expectedCompletion')}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                            Task Remarks
-                          </label>
-
-                          <input
-                            className="mmt-input"
-                            placeholder="Remarks (optional)"
-                            {...register('tasks.0.remarks')}
-                          />
-                        </div>
                       </div>
                     </div>
 
@@ -875,30 +856,12 @@ export default function MyMorningTask() {
               </div>
             </section>
 
-            {/* Overall Remarks */}
-            <section className="mmt-card p-5 sm:p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="mmt-icon">
-                  <FiFileText size={20} />
-                </div>
-
-                <div>
-                  <h2 className="font-bold text-slate-800">
-                    Overall Remarks
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Add any additional notes about today's plan.
-                  </p>
-                </div>
-              </div>
-
-              <textarea
-                rows={3}
-                className="mmt-input resize-y"
-                placeholder="Overall remarks for today's plan (optional)"
-                {...register('remarks')}
-              />
-            </section>
+            {lateSubmissionAllowed && (
+              <section className="mmt-card p-5 space-y-2">
+                <label className="block text-sm font-semibold text-amber-900">Reason for Late Submission *</label>
+                <textarea rows={3} className="mmt-input" value={lateReason} onChange={(e) => setLateReason(e.target.value)} placeholder="Enter the reason for submitting after the deadline" required />
+              </section>
+            )}
 
             {/* Action Buttons */}
             <section className="flex flex-wrap gap-3 justify-end mmt-actions">

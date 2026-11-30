@@ -1,6 +1,6 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 const { connect, closeDatabase, clearDatabase } = require('./setup');
-const { createDepartment, createUser, loginAs, request, app } = require('./helpers');
+const { createDepartment, createUser, loginAs, approveMorning, request, app } = require('./helpers');
 const DailyTaskReport = require('../../models/DailyTaskReport');
 
 beforeAll(async () => { await connect(); });
@@ -23,7 +23,9 @@ async function submitMorning(token, date = DATE) {
     .set('Authorization', `Bearer ${token}`)
     .send({ date, tasks: [{ title: 'Task A', estimatedTimeMinutes: 60 }, { title: 'Task B', estimatedTimeMinutes: 30 }], submit: true });
   expect(res.status).toBe(200);
-  return res.body.data.report.morning.tasks;
+  const tasks = res.body.data.report.morning.tasks;
+  tasks.reportId = res.body.data.report._id;
+  return tasks;
 }
 
 const evening = (token, tasks, submit = true, date = DATE) =>
@@ -37,6 +39,7 @@ describe.each([
     await setup();
     let token = await loginAs(email);
     const [a, b] = await submitMorning(token);
+    if (role === 'employee') await approveMorning((await DailyTaskReport.findOne({ employee: (await require('../../models/User').findOne({ email }))._id }))._id);
 
     const res = await evening(token, [
       { taskRef: a._id, status: 'Completed', completionPercentage: 100, actualTimeSpentMinutes: 60, completedTasksDetail: `  ${DETAIL_A}  ` },
@@ -68,6 +71,7 @@ describe.each([
     await setup();
     const token = await loginAs(email);
     const [a] = await submitMorning(token);
+    if (role === 'employee') await approveMorning((await DailyTaskReport.findOne({ employee: (await require('../../models/User').findOne({ email }))._id }))._id);
     const base = { taskRef: a._id, status: 'Completed', completionPercentage: 100, actualTimeSpentMinutes: 60 };
 
     expect((await evening(token, [{ ...base, completedTasksDetail: 'first' }])).status).toBe(200);
@@ -83,6 +87,7 @@ describe.each([
     await setup();
     const token = await loginAs(email);
     const [a] = await submitMorning(token);
+    if (role === 'employee') await approveMorning((await DailyTaskReport.findOne({ employee: (await require('../../models/User').findOne({ email }))._id }))._id);
     const base = { taskRef: a._id, status: 'Completed', completionPercentage: 100, actualTimeSpentMinutes: 60 };
 
     const missing = await evening(token, [base], false);
@@ -106,6 +111,10 @@ test('a team lead only sees own records with ?employeeId=self; employees cannot 
   const empToken = await loginAs('emp@test.com');
   const [t1] = await submitMorning(tlToken);
   const [e1] = await submitMorning(empToken);
+  const User = require('../../models/User');
+  const employee = await User.findOne({ email: 'emp@test.com' });
+  const employeeReport = await DailyTaskReport.findOne({ employee: employee._id });
+  await approveMorning(employeeReport._id);
   await evening(tlToken, [{ taskRef: t1._id, status: 'Completed', completionPercentage: 100, actualTimeSpentMinutes: 10, completedTasksDetail: 'TL work' }]);
   await evening(empToken, [{ taskRef: e1._id, status: 'Completed', completionPercentage: 100, actualTimeSpentMinutes: 10, completedTasksDetail: 'EMP work' }]);
 

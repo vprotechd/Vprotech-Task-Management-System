@@ -1,6 +1,6 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 const { connect, closeDatabase, clearDatabase } = require('./setup');
-const { createDepartment, createUser, loginAs, request, app } = require('./helpers');
+const { createDepartment, createUser, loginAs, approveMorning, request, app } = require('./helpers');
 
 beforeAll(async () => { await connect(); });
 afterEach(async () => { await clearDatabase(); });
@@ -38,6 +38,7 @@ describe.each([['emp@test.com', 'employee'], ['tl@test.com', 'team lead']])(
 
       expect(morning.status).toBe(200);
       const tasks = morning.body.data.report.morning.tasks;
+      if (email === 'emp@test.com') await approveMorning(morning.body.data.report._id);
       expect(tasks).toHaveLength(1);
       expect(tasks[0].title).toBe(NUMBERED);
       expect(tasks[0].priorityTask).toBe('Task 2: Fix dashboard bug');

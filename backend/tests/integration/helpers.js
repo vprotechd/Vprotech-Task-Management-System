@@ -25,4 +25,10 @@ async function loginAs(email, password = 'Password@123') {
   return res.body.data.token;
 }
 
-module.exports = { createDepartment, createUser, loginAs, request, app };
+async function approveMorning(reportId, teamLeadEmail = 'tl@test.com') {
+  const token = await loginAs(teamLeadEmail);
+  return request(app).patch(`/api/tasks/${reportId}/review`)
+    .set('Authorization', `Bearer ${token}`).send({ action: 'approved' });
+}
+
+module.exports = { createDepartment, createUser, loginAs, approveMorning, request, app };

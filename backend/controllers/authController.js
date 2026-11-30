@@ -15,7 +15,7 @@ const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) throw new ApiError(400, 'Email and password are required.');
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+  const user = await User.findOne({ email: email.toLowerCase() }).select('+password').populate('department', 'name code');
   if (!user || !(await user.comparePassword(password))) {
     throw new ApiError(401, 'Invalid email or password.');
   }

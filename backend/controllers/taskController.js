@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 
 const DailyTaskReport = require('../models/DailyTaskReport');
 const User = require('../models/User');
+const Department = require('../models/Department');
 
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/apiError');
@@ -24,8 +25,8 @@ const {
    CONSTANTS
 ============================================================ */
 
-const MORNING_CUTOFF_HOURS = 10;
-const MORNING_CUTOFF_MINUTES = 0;
+const DEPARTMENT_CUTOFFS = { HR: { hours: 9, minutes: 40 }, TECHNICAL: { hours: 10, minutes: 10 } };
+const DEFAULT_MORNING_CUTOFF = { hours: 10, minutes: 10 };
 
 const MORNING_EDITABLE_STATUSES = [
   'draft',
@@ -209,41 +210,36 @@ async function resolveTargetEmployee(
 /**
  * Check morning cutoff.
  */
-function isPastMorningCutoff(
-  now = new Date()
-) {
-  const cutoff = new Date(now);
+function isPastMorningCutoff(now = new Date(), cutoffTime = DEFAULT_MORNING_CUTOFF) {
+  // The company deadline is India local time, regardless of the server's timezone.
+  const parts = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value || 0);
+  return hour * 60 + minute >= cutoffTime.hours * 60 + cutoffTime.minutes;
+}
 
-  cutoff.setHours(
-    MORNING_CUTOFF_HOURS,
-    MORNING_CUTOFF_MINUTES,
-    0,
-    0
-  );
-
-  return now >= cutoff;
+async function getDepartmentCutoff(user) {
+  const department = user?.department && typeof user.department === 'object' && user.department.name
+    ? user.department
+    : await Department.findById(user?.department).select('name code');
+  const identity = `${department?.code || ''} ${department?.name || ''}`.toUpperCase();
+  if (/\bHR\b|HUMAN\s*RESOURCE/.test(identity)) return DEPARTMENT_CUTOFFS.HR;
+  if (/TECH/.test(identity)) return DEPARTMENT_CUTOFFS.TECHNICAL;
+  return DEFAULT_MORNING_CUTOFF;
 }
 
 
 /**
  * Check whether date is today.
  */
-function isCalendarDateToday(
-  taskDate,
-  now = new Date()
-) {
-  const today = new Date(
-    Date.UTC(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate()
-    )
-  );
-
-  return (
-    taskDate.getTime() ===
-    today.getTime()
-  );
+function isCalendarDateToday(taskDate, now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const today = `${parts.find((part) => part.type === 'year')?.value}-${parts.find((part) => part.type === 'month')?.value}-${parts.find((part) => part.type === 'day')?.value}`;
+  return taskDate.toISOString().slice(0, 10) === today;
 }
 
 
@@ -948,16 +944,11 @@ const submitMorningTasks =
           now
         );
 
-      const isAfterCutoff =
-        isPastMorningCutoff(
-          now
-        );
+      const departmentCutoff = await getDepartmentCutoff(employee);
+      const isAfterCutoff = isPastMorningCutoff(now, departmentCutoff);
 
 
-      const isLateWindow =
-        employee.role === 'employee' &&
-        isToday &&
-        isAfterCutoff;
+      const isLateWindow = isToday && isAfterCutoff;
 
 
       let lateReason = '';
@@ -979,7 +970,7 @@ const submitMorningTasks =
         if (!submit) {
           throw new ApiError(
             400,
-            'Morning tasks are locked after 10:10 AM. Submit the update with a reason to unlock editing for the rest of the day.'
+            `Morning tasks are locked after ${departmentCutoff.hours}:${String(departmentCutoff.minutes).padStart(2, '0')}. Submit with a reason to continue.`
           );
         }
 
@@ -994,7 +985,7 @@ const submitMorningTasks =
         if (!lateReason) {
           throw new ApiError(
             400,
-            'A reason is required to submit the morning update after 10:10 AM.'
+            'A reason is required to submit the morning update after your department deadline.'
           );
         }
 
@@ -1296,7 +1287,7 @@ const submitMorningTasks =
         else if (isLateWindow) {
 
           message =
-            `${employee.fullName} submitted their morning update for ${date} late (after 10:10 AM). Reason: ${lateReason}`;
+            `${employee.fullName} submitted their morning update for ${date} late. Reason: ${lateReason}`;
 
         }
 
@@ -1492,6 +1483,19 @@ const submitEveningTasks =
         );
       }
 
+
+      const latestMorningReview = [...(report.reviewHistory || [])].reverse().find(
+        (entry) => entry.stage === 'morning'
+      );
+      const morningApprovedByAssignedLead = Boolean(
+        latestMorningReview &&
+        latestMorningReview.action === 'approved' &&
+        (report.teamLead || employee.teamLead) &&
+        String(latestMorningReview.reviewedBy) === String(report.teamLead || employee.teamLead)
+      );
+      if (employee.role === 'employee' && !morningApprovedByAssignedLead) {
+        throw new ApiError(400, 'Your morning tasks must be approved by your assigned team leader before submitting the evening update.');
+      }
 
       const wasApproved =
         report.status === 'approved';

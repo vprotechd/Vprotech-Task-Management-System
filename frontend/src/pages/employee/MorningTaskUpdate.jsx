@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fi';
 
 import axiosClient from '../../api/axiosClient';
+import useAuth from '../../hooks/useAuth';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorState from '../../components/ErrorState';
 import { todayISO, tomorrowISO } from '../../utils/format';
@@ -194,8 +195,13 @@ function Callout({ tone = 'info', icon: Icon, title, children }) {
    CONSTANTS
 ============================================================ */
 
-const MORNING_CUTOFF_HOUR = 10;
-const MORNING_CUTOFF_MINUTE = 0;
+const DEFAULT_CUTOFF = { hour: 10, minute: 10 };
+function getDepartmentCutoff(department) {
+  const identity = `${department?.code || ''} ${department?.name || ''}`.toUpperCase();
+  if (/\bHR\b|HUMAN\s*RESOURCE/.test(identity)) return { hour: 9, minute: 40 };
+  if (/TECH/.test(identity)) return { hour: 10, minute: 10 };
+  return DEFAULT_CUTOFF;
+}
 
 const LATE_REASON_STORAGE_PREFIX = 'morning-update-late-reason';
 
@@ -271,20 +277,21 @@ function isFutureDate(date) {
   return selected > today;
 }
 
-function isMorningTaskLocked(date) {
+function isMorningTaskLocked(date, cutoffTime = DEFAULT_CUTOFF) {
   if (isPastDate(date)) return true;
   if (isFutureDate(date)) return false;
   if (!isToday(date)) return false;
 
   const now = new Date();
   const cutoff = new Date();
-  cutoff.setHours(MORNING_CUTOFF_HOUR, MORNING_CUTOFF_MINUTE, 0, 0);
+  cutoff.setHours(cutoffTime.hour, cutoffTime.minute, 0, 0);
 
   return now >= cutoff;
 }
 
-function cutoffLabel() {
-  return '10:10 AM';
+function cutoffLabel(cutoffTime = DEFAULT_CUTOFF) {
+  const hour = cutoffTime.hour % 12 || 12;
+  return `${hour}:${String(cutoffTime.minute).padStart(2, '0')} ${cutoffTime.hour >= 12 ? 'PM' : 'AM'}`;
 }
 
 /* ============================================================
@@ -425,6 +432,8 @@ function mapReportToForm(report, fallbackLateReason = '') {
 ============================================================ */
 
 export default function MorningTaskUpdate() {
+  const { user } = useAuth();
+  const cutoffTime = getDepartmentCutoff(user?.department);
   const location = useLocation();
   const navigate = useNavigate();
   const initialDate = [todayISO(), tomorrowISO()].includes(location.state?.repeatDate)
@@ -481,8 +490,8 @@ export default function MorningTaskUpdate() {
 
   const morningLocked = useMemo(() => {
     void lockCheck;
-    return isMorningTaskLocked(date);
-  }, [date, lockCheck]);
+    return isMorningTaskLocked(date, cutoffTime);
+  }, [date, lockCheck, cutoffTime.hour, cutoffTime.minute]);
 
   /* After the cutoff the employee can still create/edit today's tasks.
    * A reason is required for the first late submission. */
@@ -742,13 +751,13 @@ export default function MorningTaskUpdate() {
       if (morningLocked) {
         /* Draft is never allowed. */
         if (!submit) {
-          toast.error(`Save Draft is unavailable after ${cutoffLabel()}.`);
+          toast.error(`Save Draft is unavailable after ${cutoffLabel(cutoffTime)}.`);
           return false;
         }
 
         /* New plan cannot be created after cutoff. */
         if (!lateSubmissionAllowed) {
-          toast.error(`A new morning plan cannot be created after ${cutoffLabel()}.`);
+          toast.error(`A new morning plan cannot be created after ${cutoffLabel(cutoffTime)}.`);
           return false;
         }
 
@@ -757,7 +766,7 @@ export default function MorningTaskUpdate() {
 
         if (!reason) {
           toast.error(
-            `Please provide a reason for the late submission after ${cutoffLabel()}.`
+            `Please provide a reason for the late submission after ${cutoffLabel(cutoffTime)}.`
           );
           return false;
         }
@@ -792,12 +801,9 @@ export default function MorningTaskUpdate() {
       const formattedTasks = [...validTasks, ...assignedTasks].map((task) => ({
         ...(task?._id ? { _id: task._id } : {}),
         title: normalizeTaskText(task.title),
-        description: String(task.description || '').trim(),
         priority: task.priority || 'Medium',
         priorityTask: String(task.priorityTask || '').trim(),
-        expectedCompletion: String(task.expectedCompletion || '').trim(),
         estimatedTimeMinutes: hoursToMinutes(task.estimatedTimeHours),
-        remarks: String(task.remarks || '').trim(),
       }));
 
       if (formattedTasks.length === 0) {
@@ -982,7 +988,7 @@ export default function MorningTaskUpdate() {
         <StatCard
           icon={morningLocked ? FiLock : FiCheckCircle}
           label="Cutoff"
-          text={cutoffLabel()}
+          text={cutoffLabel(cutoffTime)}
           tone={morningLocked ? (lateSubmissionAllowed ? 'amber' : 'red') : 'green'}
           delay={160}
         />
@@ -992,19 +998,19 @@ export default function MorningTaskUpdate() {
       {isToday(date) && (
         <>
           {!morningLocked && (
-            <Callout tone="info" icon={FiCheckCircle} title={`Morning submission cutoff: ${cutoffLabel()}`}>
-              You can add, edit and submit morning tasks normally until {cutoffLabel()}.
+            <Callout tone="info" icon={FiCheckCircle} title={`Morning submission cutoff: ${cutoffLabel(cutoffTime)}`}>
+              You can add, edit and submit morning tasks normally until {cutoffLabel(cutoffTime)}.
             </Callout>
           )}
           {morningLocked && lateSubmissionAllowed && (
-            <Callout tone="warn" icon={FiAlertCircle} title={`Morning submission cutoff: ${cutoffLabel()}`}>
-              The {cutoffLabel()} cutoff has passed. Enter a reason below and submit today's morning
+            <Callout tone="warn" icon={FiAlertCircle} title={`Morning submission cutoff: ${cutoffLabel(cutoffTime)}`}>
+              The {cutoffLabel(cutoffTime)} cutoff has passed. Enter a reason below and submit today's morning
               tasks. You can continue editing and re-submit them later today.
             </Callout>
           )}
           {morningLocked && !lateSubmissionAllowed && (
-            <Callout tone="danger" icon={FiLock} title={`Morning submission cutoff: ${cutoffLabel()}`}>
-              The {cutoffLabel()} cutoff has passed. A new morning plan cannot be created today.
+            <Callout tone="danger" icon={FiLock} title={`Morning submission cutoff: ${cutoffLabel(cutoffTime)}`}>
+              The {cutoffLabel(cutoffTime)} cutoff has passed. A new morning plan cannot be created today.
             </Callout>
           )}
         </>
@@ -1029,7 +1035,7 @@ export default function MorningTaskUpdate() {
           {submittedButEditable && (
             <Callout tone="success" icon={FiCheckCircle}>
               Morning update submitted for review. You can still edit tasks or add more. After{' '}
-              {cutoffLabel()}, changes require a late-submission reason.
+              {cutoffLabel(cutoffTime)}, changes require a late-submission reason.
             </Callout>
           )}
 
@@ -1144,38 +1150,6 @@ export default function MorningTaskUpdate() {
                     </div>
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label htmlFor="mt-due-0" className="mt-label">Due by</label>
-                    <input
-                      id="mt-due-0"
-                      readOnly={readOnly}
-                      className="mt-input"
-                      placeholder="e.g. 5 PM"
-                      {...register('tasks.0.expectedCompletion')}
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <label htmlFor="mt-desc-0" className="mt-label">Description (optional)</label>
-                    <input
-                      id="mt-desc-0"
-                      readOnly={readOnly}
-                      className="mt-input"
-                      placeholder="What will you do?"
-                      {...register('tasks.0.description')}
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <label htmlFor="mt-remarks-0" className="mt-label">Remarks (optional)</label>
-                    <input
-                      id="mt-remarks-0"
-                      readOnly={readOnly}
-                      className="mt-input"
-                      placeholder="Anything to note"
-                      {...register('tasks.0.remarks')}
-                    />
-                  </div>
                 </div>
               </div>
             );
@@ -1193,19 +1167,6 @@ export default function MorningTaskUpdate() {
             </div>
           )}
 
-          {/* Overall remarks */}
-          <div className="mt-card p-4">
-            <label htmlFor="mt-overall" className="mt-label">Overall remarks (optional)</label>
-            <textarea
-              id="mt-overall"
-              rows={2}
-              readOnly={readOnly}
-              className="mt-input"
-              placeholder="Overall remarks for today's plan"
-              {...register('remarks')}
-            />
-          </div>
-
           {/* Late submission */}
           {lateSubmissionAllowed && (
             <div className="mt-card p-5 border-amber-200 bg-amber-50">
@@ -1220,7 +1181,7 @@ export default function MorningTaskUpdate() {
                   </label>
 
                   <p className="text-xs text-amber-800 mb-2">
-                    The {cutoffLabel()} deadline has passed. Enter a reason before submitting the morning
+                    The {cutoffLabel(cutoffTime)} deadline has passed. Enter a reason before submitting the morning
                     plan. You can reuse the reason when editing and re-submitting today's tasks.
                   </p>
 
