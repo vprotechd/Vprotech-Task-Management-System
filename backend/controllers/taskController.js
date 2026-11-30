@@ -1943,17 +1943,18 @@ const listReports =
 
         else {
 
-          filter.$or = [
-            {
-              teamLead:
-                req.user._id,
-            },
+          const assignedEmployeeIds =
+            await User.find({
+              role: 'employee',
+              teamLead: req.user._id,
+            }).distinct('_id');
 
-            {
-              employee:
-                req.user._id,
-            },
-          ];
+          filter.employee = {
+            $in: [
+              ...assignedEmployeeIds,
+              req.user._id,
+            ],
+          };
         }
       }
 

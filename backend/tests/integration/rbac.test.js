@@ -1,6 +1,7 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 const { connect, closeDatabase, clearDatabase } = require('./setup');
 const { createDepartment, createUser, loginAs, request, app } = require('./helpers');
+const DailyTaskReport = require('../../models/DailyTaskReport');
 
 beforeAll(async () => { await connect(); });
 afterEach(async () => { await clearDatabase(); });
@@ -42,6 +43,66 @@ describe('Role-based access control', () => {
     const token = await loginAs('tl2@test.com');
     const res = await request(app).get(`/api/users/${emp._id}`).set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
+  });
+
+  test('a team lead can only list and approve reports for employees assigned to them', async () => {
+    const dept = await createDepartment();
+    const leadA = await createUser({ role: 'team_lead', email: 'lead-a@test.com', department: dept._id });
+    const leadB = await createUser({ role: 'team_lead', email: 'lead-b@test.com', department: dept._id });
+    const employeeA = await createUser({ role: 'employee', email: 'employee-a@test.com', department: dept._id, teamLead: leadA._id });
+    const employeeB = await createUser({ role: 'employee', email: 'employee-b@test.com', department: dept._id, teamLead: leadB._id });
+    const taskDate = new Date('2026-11-29T00:00:00.000Z');
+    const reportA = await DailyTaskReport.create({
+      employee: employeeA._id,
+      department: dept._id,
+      teamLead: leadA._id,
+      taskDate,
+      status: 'morning_submitted',
+      morning: {
+        tasks: [{ title: 'Lead A task', estimatedTimeMinutes: 60 }],
+        submittedAt: new Date(),
+      },
+    });
+    // Simulate a stale report assignment after the employee changes team leads.
+    const reportB = await DailyTaskReport.create({
+      employee: employeeB._id,
+      department: dept._id,
+      teamLead: leadA._id,
+      taskDate,
+      status: 'morning_submitted',
+      morning: {
+        tasks: [{ title: 'Lead B task', estimatedTimeMinutes: 60 }],
+        submittedAt: new Date(),
+      },
+    });
+    const tokenA = await loginAs('lead-a@test.com');
+    const tokenB = await loginAs('lead-b@test.com');
+
+    const listA = await request(app)
+      .get('/api/tasks')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(listA.status).toBe(200);
+    expect(listA.body.data.reports.map((report) => String(report.employee._id)))
+      .toContain(String(employeeA._id));
+    expect(listA.body.data.reports.map((report) => String(report.employee._id)))
+      .not.toContain(String(employeeB._id));
+    expect(listA.body.data.reports.map((report) => String(report._id)))
+      .toContain(String(reportA._id));
+    expect(listA.body.data.reports.map((report) => String(report._id)))
+      .not.toContain(String(reportB._id));
+
+    const forbiddenReview = await request(app)
+      .patch(`/api/tasks/${reportB._id}/review`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ action: 'approved' });
+    expect(forbiddenReview.status).toBe(403);
+
+    const allowedReview = await request(app)
+      .patch(`/api/tasks/${reportB._id}/review`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ action: 'approved' });
+    expect(allowedReview.status).toBe(200);
+    expect(allowedReview.body.data.report.employee.toString()).toBe(String(employeeB._id));
   });
 
   test('any authenticated user can view/edit their OWN profile via /users/:id (self-service fix)', async () => {
