@@ -402,7 +402,7 @@ export default function TeamLeadPerformance() {
             <div>
               <label className="tlp-label">Any Date in Week</label>
               <div className="relative">
-                <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                 <input
                   type="date"
                   max={todayISO()}
@@ -418,7 +418,7 @@ export default function TeamLeadPerformance() {
             <div>
               <label className="tlp-label">Select Month</label>
               <div className="relative">
-                <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                 <input
                   type="month"
                   className="tlp-input pl-10"
@@ -434,7 +434,7 @@ export default function TeamLeadPerformance() {
               <div>
                 <label className="tlp-label">From Date</label>
                 <div className="relative">
-                  <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                  {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                   <input
                     type="date"
                     max={todayISO()}
@@ -448,7 +448,7 @@ export default function TeamLeadPerformance() {
               <div>
                 <label className="tlp-label">To Date</label>
                 <div className="relative">
-                  <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                  {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                   <input
                     type="date"
                     max={todayISO()}

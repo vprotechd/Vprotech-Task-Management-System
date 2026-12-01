@@ -546,7 +546,7 @@ export default function TeamLeadReports() {
             <div>
               <label className="tlr-label">Report Date</label>
               <div className="relative">
-                <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                 <input
                   type="date"
                   max={todayISO()}
@@ -565,7 +565,7 @@ export default function TeamLeadReports() {
                 Any Date in Week
               </label>
               <div className="relative">
-                <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                 <input
                   type="date"
                   max={todayISO()}
@@ -582,7 +582,7 @@ export default function TeamLeadReports() {
             <div>
               <label className="tlr-label">Select Month</label>
               <div className="relative">
-                <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                 <input
                   type="month"
                   className="tlr-input pl-10"
@@ -599,7 +599,7 @@ export default function TeamLeadReports() {
               <div>
                 <label className="tlr-label">From Date</label>
                 <div className="relative">
-                  <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                  {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                   <input
                     type="date"
                     max={todayISO()}
@@ -613,7 +613,7 @@ export default function TeamLeadReports() {
               <div>
                 <label className="tlr-label">To Date</label>
                 <div className="relative">
-                  <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                  {/* <FiCalendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
                   <input
                     type="date"
                     max={todayISO()}
@@ -630,7 +630,7 @@ export default function TeamLeadReports() {
           <div>
             <label className="tlr-label">Employee</label>
             <div className="relative">
-              <FiUsers className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
+              {/* <FiUsers className="absolute left-3 top-3.5 w-4 h-4 text-slate-400 pointer-events-none" /> */}
               <select
                 className="tlr-input pl-10"
                 value={employeeId}
