@@ -21,10 +21,10 @@ import {
 import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
+import AvatarImage from '../../components/AvatarImage';
 import {
   formatDateLabel,
   minutesToDecimalHours,
-  resolveAssetUrl,
 } from '../../utils/format';
 
 export default function EmployeeDetail() {
@@ -925,14 +925,12 @@ export default function EmployeeDetail() {
       {/* Employee Profile */}
       <div className="ed-profile">
         <div className="ed-avatar">
-          {employee.profileImage ? (
-            <img
-              src={resolveAssetUrl(employee.profileImage)}
-              alt={employee.fullName || 'Employee'}
-            />
-          ) : (
-            <FiUser />
-          )}
+          <AvatarImage
+            src={employee.profileImage}
+            alt={employee.fullName || 'Employee'}
+            className=""
+            fallback={<FiUser />}
+          />
         </div>
 
         <div className="ed-profile-content">

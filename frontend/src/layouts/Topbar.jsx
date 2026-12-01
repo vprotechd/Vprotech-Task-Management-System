@@ -8,6 +8,7 @@ import useAuth from '../hooks/useAuth';
 import { roleLabel } from '../utils/format';
 import axiosClient from '../api/axiosClient';
 import { toast } from 'react-toastify';
+import AvatarImage from '../components/AvatarImage';
 
 // Route segments don't always match the role string (team_lead -> /team-lead).
 const NOTIFICATIONS_PATH_BY_ROLE = {
@@ -71,6 +72,11 @@ export default function Topbar({ title }) {
             </span>
           )}
         </button>
+        {user?.profileImage && (
+          <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-navy-100">
+            <AvatarImage src={user.profileImage} alt="" />
+          </span>
+        )}
         <div className="hidden sm:block text-right">
           <p className="text-sm font-medium text-navy-800 leading-tight">{user?.fullName}</p>
           <p className="text-xs text-navy-400 leading-tight">{roleLabel(user?.role)}</p>

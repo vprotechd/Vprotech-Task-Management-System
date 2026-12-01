@@ -417,7 +417,7 @@ const listUsers = asyncHandler(async (req, res) => {
       )
       .populate(
         'teamLead',
-        'fullName employeeCode'
+        'fullName employeeCode profileImage'
       )
       .sort({
         createdAt: -1,
@@ -495,7 +495,7 @@ const getUser = asyncHandler(async (req, res) => {
       )
       .populate(
         'teamLead',
-        'fullName employeeCode email'
+        'fullName employeeCode email profileImage'
       );
 
   sendSuccess(

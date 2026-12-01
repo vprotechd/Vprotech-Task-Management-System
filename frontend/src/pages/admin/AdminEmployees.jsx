@@ -17,6 +17,7 @@ import DataTable from '../../components/DataTable';
 import Pagination from '../../components/Pagination';
 import SearchBar from '../../components/SearchBar';
 import StatusBadge from '../../components/StatusBadge';
+import AvatarImage from '../../components/AvatarImage';
 import Modal from '../../components/Modal';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
@@ -310,8 +311,12 @@ export default function AdminEmployees() {
       label: 'Name',
       render: (r) => (
         <div className="flex items-center gap-3">
-          <span className="ae-avatar" style={{ background: gradientFor(r.fullName) }}>
-            {initials(r.fullName)}
+          <span className="ae-avatar" style={{ background: gradientFor(r.fullName), overflow: 'hidden' }}>
+            <AvatarImage
+              src={r.profileImage}
+              alt={r.fullName || ''}
+              fallback={initials(r.fullName)}
+            />
           </span>
           <span className="font-medium text-navy-800">{r.fullName}</span>
         </div>

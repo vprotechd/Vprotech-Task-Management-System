@@ -402,6 +402,17 @@ export default function App() {
               path="change-password"
               element={<ChangePassword />}
             />
+
+            {/* Team Lead leave management */}
+            <Route
+              path="apply-leave"
+              element={<ApplyLeave />}
+            />
+
+            <Route
+              path="my-leaves"
+              element={<MyLeaves />}
+            />
           </Route>
         </Route>
 

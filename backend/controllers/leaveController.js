@@ -10,8 +10,11 @@ const ApiError = require('../utils/apiError');
 const { sendSuccess } = require('../utils/apiResponse');
 
 
+// Roles that are allowed to apply for leave (admin approves).
+const LEAVE_APPLICANT_ROLES = ['employee', 'team_lead'];
+
 /* ============================================================
-   APPLY FOR LEAVE - EMPLOYEE
+   APPLY FOR LEAVE - EMPLOYEE / TEAM LEAD
 ============================================================ */
 
 exports.applyForLeave = asyncHandler(async (req, res) => {
@@ -23,11 +26,11 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
     reason,
   } = req.body;
 
-  // Only employees can apply
-  if (req.user.role !== 'employee') {
+  // Only employees and team leads can apply
+  if (!LEAVE_APPLICANT_ROLES.includes(req.user.role)) {
     throw new ApiError(
       403,
-      'Only employees can apply for leave.'
+      'Only employees and team leads can apply for leave.'
     );
   }
 
@@ -140,7 +143,9 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
     admins.map((admin) =>
       notify({
         recipient: admin._id,
-        message: `${req.user.fullName} has applied for leave.`,
+        message: `${req.user.fullName}${
+          req.user.role === 'team_lead' ? ' (Team Lead)' : ''
+        } has applied for leave.`,
         type: 'leave_applied',
         relatedRecord: leave._id,
         relatedModel: 'Leave',
@@ -159,15 +164,15 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
 
 
 /* ============================================================
-   MY LEAVES - EMPLOYEE
+   MY LEAVES - EMPLOYEE / TEAM LEAD
 ============================================================ */
 
 exports.listMyLeaves = asyncHandler(async (req, res) => {
 
-  if (req.user.role !== 'employee') {
+  if (!LEAVE_APPLICANT_ROLES.includes(req.user.role)) {
     throw new ApiError(
       403,
-      'Only employees can access this route.'
+      'Only employees and team leads can access this route.'
     );
   }
 
@@ -217,7 +222,7 @@ exports.listAllLeaves = asyncHandler(async (req, res) => {
   const leaves = await Leave.find(filter)
     .populate(
       'employee',
-      'fullName employeeCode email department designation'
+      'fullName employeeCode email department designation role profileImage'
     )
     .populate(
       'reviewedBy',

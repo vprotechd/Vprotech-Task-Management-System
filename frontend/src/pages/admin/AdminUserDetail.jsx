@@ -19,7 +19,8 @@ import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import DataTable from '../../components/DataTable';
 import StatusBadge from '../../components/StatusBadge';
-import { formatDateLabel, roleLabel, resolveAssetUrl } from '../../utils/format';
+import { formatDateLabel, roleLabel } from '../../utils/format';
+import AvatarImage from '../../components/AvatarImage';
 
 /* Scoped styles (prefixed "ud-") so nothing clashes with your global CSS. */
 const styles = `
@@ -262,7 +263,7 @@ export default function AdminUserDetail() {
         <div className="relative flex flex-wrap items-center gap-5">
           <div className="ud-avatar" style={{ background: user.profileImage ? '#16305c' : gradientFor(user.fullName) }}>
             {user.profileImage ? (
-              <img src={resolveAssetUrl(user.profileImage)} alt="" className="h-full w-full object-cover" />
+              <AvatarImage src={user.profileImage} alt="" fallback={initials(user.fullName)} />
             ) : (
               initials(user.fullName)
             )}

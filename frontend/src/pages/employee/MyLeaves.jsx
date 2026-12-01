@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fi';
 
 import axiosClient from '../../api/axiosClient';
+import useAuth from '../../hooks/useAuth';
 
 const styles = `
 .ml-card {
@@ -218,6 +219,7 @@ function StatusBadge({ status }) {
 }
 
 export default function MyLeaves() {
+  const { role } = useAuth();
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -272,7 +274,7 @@ export default function MyLeaves() {
             <div className="flex items-center gap-2 mb-2 text-sky-300">
               <FiFileText className="h-5 w-5" />
               <span className="text-xs font-semibold uppercase tracking-wider">
-                Employee Workspace
+                {role === 'team_lead' ? 'Team Lead Workspace' : 'Employee Workspace'}
               </span>
             </div>
 

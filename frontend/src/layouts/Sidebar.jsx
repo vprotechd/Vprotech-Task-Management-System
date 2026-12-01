@@ -44,6 +44,8 @@ const TEAM_LEAD_LINKS = [
   { to: '/team-lead/notifications', label: 'Notifications', icon: FiBell },
   { to: '/team-lead/profile', label: 'Profile', icon: FiUser },
   { to: '/team-lead/change-password', label: 'Change Password', icon: FiLock },
+  { to: '/team-lead/apply-leave', label: 'Apply for Leave', icon: FiCalendar },
+  { to: '/team-lead/my-leaves', label: 'My Leaves', icon: FiCalendar },
 ];
 
 const ADMIN_LINKS = [

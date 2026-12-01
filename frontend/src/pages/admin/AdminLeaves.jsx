@@ -18,6 +18,7 @@ import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import EmptyState from '../../components/EmptyState';
 import StatusBadge from '../../components/StatusBadge';
+import AvatarImage from '../../components/AvatarImage';
 
 /* Scoped styles (prefixed "lv-") so nothing clashes with your global CSS. */
 const styles = `
@@ -414,12 +415,17 @@ export default function AdminLeaves() {
                 {/* Employee details */}
                 <div className="flex flex-wrap justify-between items-start gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="lv-avatar" style={{ background: gradientFor(employee.fullName) }}>
-                      {initials(employee.fullName)}
+                    <span className="lv-avatar" style={{ background: gradientFor(employee.fullName), overflow: 'hidden' }}>
+                      <AvatarImage
+                        src={employee.profileImage}
+                        alt={employee.fullName || ''}
+                        fallback={initials(employee.fullName)}
+                      />
                     </span>
                     <div className="min-w-0">
                       <h3 className="font-semibold text-navy-800">{employee.fullName || 'Unknown Employee'}</h3>
                       <p className="text-xs text-navy-400 mt-0.5">
+                        {employee.role === 'team_lead' ? 'Team Lead · ' : ''}
                         ID: {employee.employeeCode || '-'}
                         {' · '}
                         {employee.department?.name || '-'}
@@ -523,8 +529,12 @@ export default function AdminLeaves() {
 
             <div className="p-6 space-y-4">
               <div className="flex items-center gap-3 rounded-xl bg-slate-50 border border-slate-100 p-3">
-                <span className="lv-avatar" style={{ background: gradientFor(selectedLeave.employee?.fullName) }}>
-                  {initials(selectedLeave.employee?.fullName)}
+                <span className="lv-avatar" style={{ background: gradientFor(selectedLeave.employee?.fullName), overflow: 'hidden' }}>
+                  <AvatarImage
+                    src={selectedLeave.employee?.profileImage}
+                    alt={selectedLeave.employee?.fullName || ''}
+                    fallback={initials(selectedLeave.employee?.fullName)}
+                  />
                 </span>
                 <div className="min-w-0">
                   <p className="font-semibold text-navy-800">{selectedLeave.employee?.fullName}</p>

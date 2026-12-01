@@ -9,17 +9,17 @@ const leaveController = require('../controllers/leaveController');
 // All leave routes require authentication
 router.use(protect);
 
-// Employee: Apply for leave
+// Employee / Team Lead: Apply for leave
 router.post(
   '/apply',
-  authorize('employee'),
+  authorize('employee', 'team_lead'),
   leaveController.applyForLeave
 );
 
-// Employee: View own leave applications
+// Employee / Team Lead: View own leave applications
 router.get(
   '/my',
-  authorize('employee'),
+  authorize('employee', 'team_lead'),
   leaveController.listMyLeaves
 );
 

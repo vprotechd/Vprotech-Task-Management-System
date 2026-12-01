@@ -23,6 +23,7 @@ import DataTable from '../../components/DataTable';
 import Pagination from '../../components/Pagination';
 import SearchBar from '../../components/SearchBar';
 import StatusBadge from '../../components/StatusBadge';
+import AvatarImage from '../../components/AvatarImage';
 import Modal from '../../components/Modal';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
@@ -133,8 +134,12 @@ export default function MyEmployees() {
       label: 'Name',
       render: (r) => (
         <div className="me-name-cell">
-          <div className="me-avatar">
-            {r.fullName?.charAt(0)?.toUpperCase() || 'E'}
+          <div className="me-avatar" style={{ overflow: 'hidden' }}>
+            <AvatarImage
+              src={r.profileImage}
+              alt={r.fullName || ''}
+              fallback={r.fullName?.charAt(0)?.toUpperCase() || 'E'}
+            />
           </div>
           <span className="me-name">{r.fullName}</span>
         </div>

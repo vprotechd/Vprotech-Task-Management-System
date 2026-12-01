@@ -6,7 +6,8 @@ import { FiUpload, FiUser, FiMail, FiPhone, FiBriefcase, FiHash, FiShield, FiGri
 import axiosClient from '../../api/axiosClient';
 import useAuth from '../../hooks/useAuth';
 import { updateUser } from '../../store/authSlice';
-import { roleLabel, resolveAssetUrl } from '../../utils/format';
+import { roleLabel } from '../../utils/format';
+import AvatarImage from '../../components/AvatarImage';
 
 /* Scoped styles (prefixed "pf-") so nothing clashes with your global CSS. */
 const styles = `
@@ -210,11 +211,11 @@ export default function Profile() {
       <div className="pf-hero pf-rise rounded-2xl px-5 py-5 sm:px-7 sm:py-6 text-white">
         <div className="relative flex flex-wrap items-center gap-5">
           <div className="pf-avatar" style={{ background: user?.profileImage ? '#16305c' : gradientFor(user?.fullName) }}>
-            {user?.profileImage ? (
-              <img src={resolveAssetUrl(user.profileImage)} alt="Profile" className="h-full w-full object-cover" />
-            ) : (
-              initials(user?.fullName)
-            )}
+            <AvatarImage
+              src={user?.profileImage}
+              alt="Profile"
+              fallback={initials(user?.fullName)}
+            />
           </div>
 
           <div className="flex-1 min-w-[14rem]">
