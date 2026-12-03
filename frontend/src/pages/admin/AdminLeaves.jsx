@@ -455,6 +455,19 @@ export default function AdminLeaves() {
                   <p className="text-sm text-navy-700 whitespace-pre-line">{leave.reason}</p>
                 </div>
 
+                {/* Emergency / Sick leave reason */}
+                {leave.emergencySickReason &&
+                  leave.emergencySickReason !== leave.reason && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-xs font-semibold text-amber-900 capitalize">
+                      {leave.leaveType} Leave Reason
+                    </p>
+                    <p className="text-sm text-amber-900 mt-1 whitespace-pre-line">
+                      {leave.emergencySickReason}
+                    </p>
+                  </div>
+                )}
+
                 {/* Admin remarks */}
                 {leave.adminRemarks && (
                   <div className="rounded-xl border border-sky-100 bg-sky-50 p-3">
@@ -545,6 +558,18 @@ export default function AdminLeaves() {
                   </p>
                 </div>
               </div>
+
+              {selectedLeave.emergencySickReason &&
+                selectedLeave.emergencySickReason !== selectedLeave.reason && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs font-semibold text-amber-900 capitalize">
+                    {selectedLeave.leaveType} Leave Reason
+                  </p>
+                  <p className="text-sm text-amber-900 mt-1 whitespace-pre-line">
+                    {selectedLeave.emergencySickReason}
+                  </p>
+                </div>
+              )}
 
               <form onSubmit={handleReview} className="space-y-4">
                 <div>

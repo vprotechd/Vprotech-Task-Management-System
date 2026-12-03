@@ -13,6 +13,17 @@ const { sendSuccess } = require('../utils/apiResponse');
 // Roles that are allowed to apply for leave (admin approves).
 const LEAVE_APPLICANT_ROLES = ['employee', 'team_lead'];
 
+// Leave types that need an extra reason from the applicant.
+const REASON_REQUIRED_TYPES = ['sick', 'emergency'];
+
+const LEAVE_TYPE_LABELS = {
+  casual: 'Casual Leave',
+  sick: 'Sick Leave',
+  emergency: 'Emergency Leave',
+  paid: 'Paid Leave',
+  unpaid: 'Unpaid Leave',
+};
+
 /* ============================================================
    APPLY FOR LEAVE - EMPLOYEE / TEAM LEAD
 ============================================================ */
@@ -24,6 +35,7 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
     startDate,
     endDate,
     reason,
+    emergencySickReason,
   } = req.body;
 
   // Only employees and team leads can apply
@@ -35,7 +47,7 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
   }
 
   // Required fields
-  if (!leaveType || !startDate || !endDate || !reason?.trim()) {
+  if (!leaveType || !reason?.trim()) {
     throw new ApiError(
       400,
       'Please provide all required leave details.'
@@ -47,6 +59,7 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
     'casual',
     'sick',
     'emergency',
+    'paid',
     'unpaid',
   ];
 
@@ -57,80 +70,120 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
     );
   }
 
-  // Parse dates
-  const start = new Date(startDate);
-  const end = new Date(endDate);
+  // Sick / emergency leave needs its own reason
+  const needsSpecialReason = REASON_REQUIRED_TYPES.includes(leaveType);
+  const specialReason =
+    typeof emergencySickReason === 'string' ? emergencySickReason.trim() : '';
+
+  if (needsSpecialReason && !specialReason) {
+    throw new ApiError(
+      400,
+      `Please provide the reason for your ${LEAVE_TYPE_LABELS[leaveType].toLowerCase()}.`
+    );
+  }
+
+  if (specialReason.length > 1000) {
+    throw new ApiError(
+      400,
+      'Emergency / sick leave reason cannot exceed 1000 characters.'
+    );
+  }
+
+  const hasStartDate = Boolean(startDate);
+  const hasEndDate = Boolean(endDate);
+  const datesRequired = !needsSpecialReason;
 
   if (
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime())
+    (datesRequired && (!hasStartDate || !hasEndDate)) ||
+    (hasStartDate !== hasEndDate)
   ) {
-    throw new ApiError(400, 'Invalid leave dates.');
-  }
-
-  // Normalize calendar dates to avoid time-of-day errors
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const leaveStart = new Date(start);
-  leaveStart.setHours(0, 0, 0, 0);
-
-  const leaveEnd = new Date(end);
-  leaveEnd.setHours(0, 0, 0, 0);
-
-  // Leave must be in future
-  if (leaveStart <= today) {
     throw new ApiError(
       400,
-      'Leave start date must be in the future.'
+      datesRequired
+        ? 'Please provide both leave dates.'
+        : 'Please provide both leave dates or leave both blank.'
     );
   }
 
-  // End date must not be before start date
-  if (leaveEnd < leaveStart) {
-    throw new ApiError(
-      400,
-      'Leave end date cannot be before start date.'
+  let leaveStart;
+  let leaveEnd;
+
+  if (hasStartDate && hasEndDate) {
+    // Parse dates
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    if (
+      Number.isNaN(start.getTime()) ||
+      Number.isNaN(end.getTime())
+    ) {
+      throw new ApiError(400, 'Invalid leave dates.');
+    }
+
+    // Normalize calendar dates to avoid time-of-day errors
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    leaveStart = new Date(start);
+    leaveStart.setHours(0, 0, 0, 0);
+
+    leaveEnd = new Date(end);
+    leaveEnd.setHours(0, 0, 0, 0);
+
+    // Leave must be in future
+    if (leaveStart <= today) {
+      throw new ApiError(
+        400,
+        'Leave start date must be in the future.'
+      );
+    }
+
+    // End date must not be before start date
+    if (leaveEnd < leaveStart) {
+      throw new ApiError(
+        400,
+        'Leave end date cannot be before start date.'
+      );
+    }
+
+    // 10-day advance notice rule
+    const minimumNoticeDate = new Date(today);
+    minimumNoticeDate.setDate(
+      minimumNoticeDate.getDate() + 10
     );
-  }
 
-  // 10-day advance notice rule
-  const minimumNoticeDate = new Date(today);
-  minimumNoticeDate.setDate(
-    minimumNoticeDate.getDate() + 10
-  );
+    if (leaveStart < minimumNoticeDate) {
+      throw new ApiError(
+        400,
+        'Leave must be applied at least 10 days in advance.'
+      );
+    }
 
-  if (leaveStart < minimumNoticeDate) {
-    throw new ApiError(
-      400,
-      'Leave must be applied at least 10 days in advance.'
-    );
-  }
+    // Check if employee already has a pending or approved
+    // leave application for overlapping dates.
+    const existingLeave = await Leave.findOne({
+      employee: req.user._id,
+      status: { $in: ['pending', 'approved'] },
+      startDate: { $lte: leaveEnd },
+      endDate: { $gte: leaveStart },
+    });
 
-  // Check if employee already has a pending or approved
-  // leave application for overlapping dates.
-  const existingLeave = await Leave.findOne({
-    employee: req.user._id,
-    status: { $in: ['pending', 'approved'] },
-    startDate: { $lte: leaveEnd },
-    endDate: { $gte: leaveStart },
-  });
-
-  if (existingLeave) {
-    throw new ApiError(
-      409,
-      'You already have a pending or approved leave for these dates.'
-    );
+    if (existingLeave) {
+      throw new ApiError(
+        409,
+        'You already have a pending or approved leave for these dates.'
+      );
+    }
   }
 
   // Create leave application
   const leave = await Leave.create({
     employee: req.user._id,
     leaveType,
-    startDate: leaveStart,
-    endDate: leaveEnd,
     reason: reason.trim(),
+    emergencySickReason: needsSpecialReason ? specialReason : '',
     status: 'pending',
+    ...(leaveStart && { startDate: leaveStart, endDate: leaveEnd }),
   });
 
   // Notify admin users
@@ -145,7 +198,9 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
         recipient: admin._id,
         message: `${req.user.fullName}${
           req.user.role === 'team_lead' ? ' (Team Lead)' : ''
-        } has applied for leave.`,
+        } has applied for ${LEAVE_TYPE_LABELS[leaveType]}.${
+          needsSpecialReason ? ' Please review the reason provided.' : ''
+        }`,
         type: 'leave_applied',
         relatedRecord: leave._id,
         relatedModel: 'Leave',
@@ -286,7 +341,7 @@ exports.reviewLeave = asyncHandler(async (req, res) => {
   // Notify employee
   await notify({
     recipient: leave.employee,
-    message: `Your leave application has been ${status}.`,
+    message: `Your ${LEAVE_TYPE_LABELS[leave.leaveType] || 'leave'} application has been ${status}.`,
     type: `leave_${status}`,
     relatedRecord: leave._id,
     relatedModel: 'Leave',

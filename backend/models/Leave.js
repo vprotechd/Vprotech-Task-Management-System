@@ -11,18 +11,22 @@ const leaveSchema = new mongoose.Schema(
 
     leaveType: {
       type: String,
-      enum: ['casual', 'sick', 'emergency', 'unpaid'],
+      enum: ['casual', 'sick', 'emergency', 'paid', 'unpaid'],
       required: true,
     },
 
     startDate: {
       type: Date,
-      required: true,
+      required: function () {
+        return !['sick', 'emergency'].includes(this.leaveType);
+      },
     },
 
     endDate: {
       type: Date,
-      required: true,
+      required: function () {
+        return !['sick', 'emergency'].includes(this.leaveType);
+      },
     },
 
     reason: {
@@ -30,6 +34,17 @@ const leaveSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 1000,
+    },
+
+    // Extra reason - only used (and required) for sick / emergency leave.
+    emergencySickReason: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 1000,
+      required: function () {
+        return ['sick', 'emergency'].includes(this.leaveType);
+      },
     },
 
     status: {

@@ -204,6 +204,10 @@ export default function ApplyLeave() {
     return `${year}-${month}-${day}`;
   }, []);
 
+  // Sick / emergency leave needs an extra reason
+  const needsSpecialReason = ['sick', 'emergency'].includes(formData.leaveType);
+  const datesRequired = !needsSpecialReason;
+
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -216,29 +220,53 @@ export default function ApplyLeave() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (formData.startDate < minimumDate) {
+    if (datesRequired && !formData.startDate) {
+      toast.error('Please select a start date.');
+      return;
+    }
+
+    if (datesRequired && !formData.endDate) {
+      toast.error('Please select an end date.');
+      return;
+    }
+
+    if (Boolean(formData.startDate) !== Boolean(formData.endDate)) {
+      toast.error('Please provide both leave dates or leave both blank.');
+      return;
+    }
+
+    if (formData.startDate && formData.startDate < minimumDate) {
       toast.error(
         'You must apply at least 10 days before your leave.'
       );
       return;
     }
 
-    if (formData.endDate < formData.startDate) {
+    if (formData.startDate && formData.endDate < formData.startDate) {
       toast.error('End date cannot be before start date.');
       return;
     }
 
     if (!formData.reason.trim()) {
-      toast.error('Please enter your leave reason.');
+      toast.error(
+        `Please enter the reason for your ${needsSpecialReason ? `${formData.leaveType} leave` : 'leave'}.`
+      );
       return;
     }
 
     try {
       setLoading(true);
 
+      const payload = {
+        ...formData,
+        emergencySickReason: needsSpecialReason
+          ? formData.reason.trim()
+          : '',
+      };
+
       const { data } = await axiosClient.post(
         '/leaves/apply',
-        formData
+        payload
       );
 
       toast.success(
@@ -290,8 +318,12 @@ export default function ApplyLeave() {
           <div className="flex items-center gap-3 rounded-xl bg-white/10 border border-white/15 px-4 py-3">
             <FiCalendar className="h-6 w-6 text-sky-300" />
             <div>
-              <p className="text-xs text-slate-300">Notice Period</p>
-              <p className="text-2xl font-bold">10 Days</p>
+              <p className="text-xs text-slate-300">
+                {needsSpecialReason ? 'Date Requirement' : 'Notice Period'}
+              </p>
+              <p className="text-2xl font-bold">
+                {needsSpecialReason ? 'Optional' : '10 Days'}
+              </p>
             </div>
           </div>
         </div>
@@ -305,25 +337,29 @@ export default function ApplyLeave() {
 
         <div className="min-w-0">
           <h3 className="font-semibold text-blue-950">
-            10-Day Advance Notice Policy
+            {needsSpecialReason
+              ? 'Sick / Emergency Leave Dates'
+              : '10-Day Advance Notice Policy'}
           </h3>
 
           <p className="text-sm text-blue-800 mt-1 leading-relaxed">
-            Leave applications must be submitted at least
-            10 calendar days before the leave start date.
-            Please plan your leave accordingly.
+            {needsSpecialReason
+              ? 'Dates are optional for sick and emergency leave. If provided, they must follow the 10-day advance notice rule.'
+              : 'Leave applications must be submitted at least 10 calendar days before the leave start date. Please plan your leave accordingly.'}
           </p>
 
-          <div className="flex flex-wrap items-center gap-2 mt-3">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 border border-blue-200 px-3 py-1.5 text-xs font-medium text-blue-800">
-              <FiCalendar />
-              Earliest allowed date:
-            </span>
+          {!needsSpecialReason && (
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 border border-blue-200 px-3 py-1.5 text-xs font-medium text-blue-800">
+                <FiCalendar />
+                Earliest allowed date:
+              </span>
 
-            <span className="text-sm font-bold text-blue-950">
-              {minimumDate}
-            </span>
-          </div>
+              <span className="text-sm font-bold text-blue-950">
+                {minimumDate}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -360,9 +396,11 @@ export default function ApplyLeave() {
               className="al-input"
               required
             >
+              
               <option value="casual">Casual Leave</option>
               <option value="sick">Sick Leave</option>
               <option value="emergency">Emergency Leave</option>
+              <option value="paid">Paid Leave</option>
               <option value="unpaid">Unpaid Leave</option>
             </select>
           </div>
@@ -371,7 +409,7 @@ export default function ApplyLeave() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="al-label" htmlFor="startDate">
-                Start Date <span className="text-red-500">*</span>
+                Start Date {datesRequired && <span className="text-red-500">*</span>}
               </label>
 
               <div className="al-date-wrap">
@@ -385,14 +423,14 @@ export default function ApplyLeave() {
                   onChange={handleChange}
                   min={minimumDate}
                   className="al-input"
-                  required
+                  required={datesRequired}
                 />
               </div>
             </div>
 
             <div>
               <label className="al-label" htmlFor="endDate">
-                End Date <span className="text-red-500">*</span>
+                End Date {datesRequired && <span className="text-red-500">*</span>}
               </label>
 
               <div className="al-date-wrap">
@@ -406,7 +444,7 @@ export default function ApplyLeave() {
                   onChange={handleChange}
                   min={formData.startDate || minimumDate}
                   className="al-input"
-                  required
+                  required={datesRequired}
                 />
               </div>
             </div>
@@ -423,7 +461,9 @@ export default function ApplyLeave() {
               <p className="text-sm font-semibold text-navy-700 mt-0.5">
                 {formData.startDate && formData.endDate
                   ? `${formData.startDate} to ${formData.endDate}`
-                  : 'Select your start and end dates'}
+                  : needsSpecialReason
+                    ? 'Dates are optional for this leave type'
+                    : 'Select your start and end dates'}
               </p>
             </div>
           </div>
@@ -432,7 +472,10 @@ export default function ApplyLeave() {
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <label className="al-label mb-0" htmlFor="reason">
-                Reason for Leave <span className="text-red-500">*</span>
+                {needsSpecialReason
+                  ? `${formData.leaveType === 'sick' ? 'Sick' : 'Emergency'} Leave Reason`
+                  : 'Reason for Leave'}{' '}
+                <span className="text-red-500">*</span>
               </label>
 
               <span className="text-xs text-slate-400">
@@ -447,7 +490,13 @@ export default function ApplyLeave() {
               onChange={handleChange}
               rows="5"
               maxLength="1000"
-              placeholder="Explain why you need leave..."
+              placeholder={
+                needsSpecialReason
+                  ? formData.leaveType === 'sick'
+                    ? 'Describe your sickness / health reason...'
+                    : 'Describe the emergency...'
+                  : 'Explain why you need leave...'
+              }
               className="al-input resize-none"
               required
             />
@@ -484,7 +533,7 @@ export default function ApplyLeave() {
       {/* Bottom information */}
       <div className="flex items-center justify-center gap-2 text-xs text-slate-400 pb-2">
         <FiCheckCircle className="text-green-500" />
-        Please verify your leave dates before submitting.
+        Please verify your leave details before submitting.
       </div>
     </div>
   );

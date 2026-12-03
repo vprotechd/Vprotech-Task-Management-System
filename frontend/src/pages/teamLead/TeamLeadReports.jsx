@@ -75,7 +75,7 @@ const SUMMARY_COLUMNS = [
   },
   { key: 'missingMorningUpdates', label: 'Missing Morning' },
   { key: 'missingEveningUpdates', label: 'Missing Evening' },
-];
+];                                                                                                                
 
 const DAILY_COLUMNS = [
   {

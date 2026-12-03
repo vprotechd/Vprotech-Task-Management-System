@@ -490,6 +490,23 @@ export default function MyLeaves() {
                   </p>
                 </div>
 
+                {/* Emergency / Sick reason */}
+                {leave.emergencySickReason &&
+                  leave.emergencySickReason !== leave.reason && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <FiInfo className="text-amber-600" />
+                      <p className="text-xs font-semibold text-amber-900 capitalize">
+                        {leave.leaveType} Leave Reason
+                      </p>
+                    </div>
+
+                    <p className="text-sm text-amber-900 leading-relaxed whitespace-pre-line">
+                      {leave.emergencySickReason}
+                    </p>
+                  </div>
+                )}
+
                 {/* Admin Remarks */}
                 {leave.adminRemarks && (
                   <div className="ml-info rounded-xl p-4">
