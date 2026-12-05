@@ -41,6 +41,7 @@ const TEAM_LEAD_LINKS = [
   { to: '/team-lead/review', label: 'Task Review', icon: FiCheckSquare },
   { to: '/team-lead/reports', label: 'Reports', icon: FiBarChart2 },
   { to: '/team-lead/performance', label: 'Performance', icon: FiTrendingUp },
+  { to: '/team-lead/announcements', label: 'Announcements', icon: FiVolume2 },
   { to: '/team-lead/notifications', label: 'Notifications', icon: FiBell },
   { to: '/team-lead/profile', label: 'Profile', icon: FiUser },
   { to: '/team-lead/change-password', label: 'Change Password', icon: FiLock },

@@ -30,6 +30,7 @@ import {
 import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorState from '../../components/ErrorState';
+import SubmissionDatesModal from '../../components/SubmissionDatesModal';
 
 /* Scoped styles (prefixed "ad-") so nothing clashes with your global CSS. */
 const styles = `
@@ -106,13 +107,17 @@ function useCountUp(target, duration = 800) {
   return n;
 }
 
-function StatCard({ icon: Icon, label, value, suffix = '', tone = 'blue', delay = 0 }) {
+function StatCard({ icon: Icon, label, value, suffix = '', tone = 'blue', delay = 0, onClick }) {
   const shown = useCountUp(value);
   const t = TONES[tone] || TONES.blue;
   return (
     <div
-      className="ad-card ad-hover ad-rise p-4 flex items-center gap-4"
+      className={`ad-card ad-hover ad-rise p-4 flex items-center gap-4 ${onClick ? 'cursor-pointer' : ''}`}
       style={{ animationDelay: `${delay}ms` }}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
     >
       <div
         className="ad-tile h-12 w-12 shrink-0 rounded-xl flex items-center justify-center text-white"
@@ -126,6 +131,7 @@ function StatCard({ icon: Icon, label, value, suffix = '', tone = 'blue', delay 
           {shown}
           {suffix}
         </p>
+        {onClick && <p className="text-[11px] text-sky-600">Click to view dates</p>}
       </div>
     </div>
   );
@@ -243,6 +249,7 @@ export default function AdminDashboard() {
   const [monthly, setMonthly] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [dateModal, setDateModal] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -275,6 +282,15 @@ export default function AdminDashboard() {
   if (loading) return <LoadingSpinner full label="Loading dashboard..." />;
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!stats) return null;
+
+  const openList = (title, list, tone) => {
+    setDateModal({
+      title,
+      subtitle: 'Employees and the date of the update',
+      tone,
+      items: list || [],
+    });
+  };
 
   /* Monthly department chart */
   const departmentSummary = monthly?.departmentSummary || {};
@@ -363,10 +379,10 @@ export default function AdminDashboard() {
 
       {/* Today's updates */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={FiSunrise} label="Today's Morning Updates" value={stats.todayMorningUpdates || 0} tone="blue" delay={200} />
-        <StatCard icon={FiSunset} label="Today's Evening Updates" value={stats.todayEveningUpdates || 0} tone="indigo" delay={240} />
-        <StatCard icon={FiAlertTriangle} label="Missing Morning" value={stats.employeesMissingMorning || 0} tone="amber" delay={280} />
-        <StatCard icon={FiAlertTriangle} label="Missing Evening" value={stats.employeesMissingEvening || 0} tone="amber" delay={320} />
+        <StatCard icon={FiSunrise} label="Today's Morning Updates" value={stats.todayMorningUpdates || 0} tone="blue" delay={200} onClick={() => openList("Morning updates submitted", stats.todayMorningSubmittedEmployees, 'submitted')} />
+        <StatCard icon={FiSunset} label="Today's Evening Updates" value={stats.todayEveningUpdates || 0} tone="indigo" delay={240} onClick={() => openList("Evening updates submitted", stats.todayEveningSubmittedEmployees, 'submitted')} />
+        <StatCard icon={FiAlertTriangle} label="Missing Morning" value={stats.employeesMissingMorning || 0} tone="amber" delay={280} onClick={() => openList("Morning updates missing", stats.todayMorningMissingEmployees, 'missing')} />
+        <StatCard icon={FiAlertTriangle} label="Missing Evening" value={stats.employeesMissingEvening || 0} tone="amber" delay={320} onClick={() => openList("Evening updates missing", stats.todayEveningMissingEmployees, 'missing')} />
       </div>
 
       {/* Task statistics */}
@@ -460,6 +476,15 @@ export default function AdminDashboard() {
           )}
         </div>
       </div>
+
+      <SubmissionDatesModal
+        open={Boolean(dateModal)}
+        onClose={() => setDateModal(null)}
+        title={dateModal?.title}
+        subtitle={dateModal?.subtitle}
+        items={dateModal?.items || []}
+        tone={dateModal?.tone}
+      />
     </div>
   );
 }

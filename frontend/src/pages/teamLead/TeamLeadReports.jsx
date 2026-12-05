@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fi';
 
 import axiosClient from '../../api/axiosClient';
+import DetailedReport from '../../components/DetailedReport';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import DataTable from '../../components/DataTable';
 import StatusBadge from '../../components/StatusBadge';
@@ -361,6 +362,7 @@ export default function TeamLeadReports() {
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [rows, setRows] = useState(null);
+  const [detailed, setDetailed] = useState([]);
 
   useEffect(() => {
     axiosClient.get('/users', {
@@ -383,6 +385,7 @@ export default function TeamLeadReports() {
   const runReport = async () => {
     setLoading(true);
     setRows(null);
+    setDetailed([]);
 
     try {
       const { data: res } = await axiosClient.get(
@@ -391,6 +394,7 @@ export default function TeamLeadReports() {
       );
 
       setRows(tab === 'daily' ? res.data.details : res.data.summary);
+      setDetailed(res.data.detailed || []);
     } catch (err) {
       toast.error(
         err.response?.data?.message ||
@@ -745,6 +749,12 @@ export default function TeamLeadReports() {
             emptyTitle="No report data"
             emptyDescription="No submissions found for this selection."
           />
+
+          {detailed.length > 0 && (
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <DetailedReport detailed={detailed} />
+            </div>
+          )}
         </section>
       )}
 

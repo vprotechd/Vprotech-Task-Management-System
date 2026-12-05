@@ -17,6 +17,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 import axiosClient from '../../api/axiosClient';
+import SubmissionDatesModal from '../../components/SubmissionDatesModal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorState from '../../components/ErrorState';
 import DataTable from '../../components/DataTable';
@@ -164,9 +165,16 @@ function StatCard({
   value,
   accent = 'text-sky-600',
   background = 'bg-sky-50',
+  onClick,
 }) {
   return (
-    <div className="tl-card tl-hover tl-rise p-4 sm:p-5 flex items-center gap-3">
+    <div
+      className={`tl-card tl-hover tl-rise p-4 sm:p-5 flex items-center gap-3 ${onClick ? 'cursor-pointer' : ''}`}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
+    >
       <div className={`tl-tile tl-stat-icon ${background} ${accent}`}>
         <Icon className="h-5 w-5" />
       </div>
@@ -179,8 +187,29 @@ function StatCard({
         <p className="text-xl sm:text-2xl font-semibold text-slate-800 mt-1">
           {value ?? 0}
         </p>
+        {onClick && (
+          <p className="text-[11px] text-sky-600 mt-0.5">Click to view dates</p>
+        )}
       </div>
     </div>
+  );
+}
+
+function DateCount({ count, tone, onClick }) {
+  if (!count) return <span className="text-slate-400">0</span>;
+  const color =
+    tone === 'missing'
+      ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Click to see the dates"
+      className={`rounded-md px-2.5 py-1 text-xs font-semibold underline decoration-dotted ${color}`}
+    >
+      {count}
+    </button>
   );
 }
 
@@ -190,6 +219,7 @@ export default function TeamLeadDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [dateModal, setDateModal] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -257,6 +287,29 @@ export default function TeamLeadDashboard() {
     ? data.monthlyPerformance
     : [];
 
+  const openDates = (row, title, dates, tone) => {
+    setDateModal({
+      title: `${title} - ${row?.employee?.fullName || 'Employee'}`,
+      subtitle: 'Dates for the selected period',
+      tone,
+      showEmployee: false,
+      items: (dates || []).map((date) => ({ _id: row?.employee?._id, date })),
+    });
+  };
+
+  const openToday = (title, submitted, missing) => {
+    setDateModal({
+      title,
+      subtitle: 'Submitted and missing updates for today',
+      tone: 'submitted',
+      showEmployee: true,
+      items: [
+        ...(submitted || []).map((e) => ({ ...e, status: 'Submitted' })),
+        ...(missing || []).map((e) => ({ ...e, status: 'Missing' })),
+      ],
+    });
+  };
+
   const columns = [
     {
       key: 'employee',
@@ -299,17 +352,59 @@ export default function TeamLeadDashboard() {
     },
 
     {
+      key: 'morningSubmitted',
+      label: 'Morning Submitted',
+      render: (row) => (
+        <DateCount
+          count={row?.morningUpdatesSubmitted ?? 0}
+          tone="submitted"
+          onClick={() =>
+            openDates(row, 'Morning updates submitted', row?.morningSubmittedDates, 'submitted')
+          }
+        />
+      ),
+    },
+
+    {
+      key: 'eveningSubmitted',
+      label: 'Evening Submitted',
+      render: (row) => (
+        <DateCount
+          count={row?.eveningUpdatesSubmitted ?? 0}
+          tone="submitted"
+          onClick={() =>
+            openDates(row, 'Evening updates submitted', row?.eveningSubmittedDates, 'submitted')
+          }
+        />
+      ),
+    },
+
+    {
       key: 'missingMorning',
       label: 'Missing Morning',
-      render: (row) =>
-        row?.missingMorningUpdates ?? 0,
+      render: (row) => (
+        <DateCount
+          count={row?.missingMorningUpdates ?? 0}
+          tone="missing"
+          onClick={() =>
+            openDates(row, 'Morning updates missing', row?.missingMorningDates, 'missing')
+          }
+        />
+      ),
     },
 
     {
       key: 'missingEvening',
       label: 'Missing Evening',
-      render: (row) =>
-        row?.missingEveningUpdates ?? 0,
+      render: (row) => (
+        <DateCount
+          count={row?.missingEveningUpdates ?? 0}
+          tone="missing"
+          onClick={() =>
+            openDates(row, 'Evening updates missing', row?.missingEveningDates, 'missing')
+          }
+        />
+      ),
     },
   ];
 
@@ -454,6 +549,13 @@ export default function TeamLeadDashboard() {
             }`}
             accent="text-amber-600"
             background="bg-amber-50"
+            onClick={() =>
+              openToday(
+                'Morning updates today',
+                data.todayMorningSubmittedEmployees,
+                data.todayMorningMissingEmployees
+              )
+            }
           />
 
           <StatCard
@@ -464,6 +566,13 @@ export default function TeamLeadDashboard() {
             }`}
             accent="text-indigo-600"
             background="bg-indigo-50"
+            onClick={() =>
+              openToday(
+                'Evening updates today',
+                data.todayEveningSubmittedEmployees,
+                data.todayEveningMissingEmployees
+              )
+            }
           />
 
           <StatCard
@@ -602,6 +711,16 @@ export default function TeamLeadDashboard() {
         </div>
       </div>
 
+
+      <SubmissionDatesModal
+        open={Boolean(dateModal)}
+        onClose={() => setDateModal(null)}
+        title={dateModal?.title}
+        subtitle={dateModal?.subtitle}
+        items={dateModal?.items || []}
+        showEmployee={dateModal?.showEmployee}
+        tone={dateModal?.tone}
+      />
     </div>
   );
 }

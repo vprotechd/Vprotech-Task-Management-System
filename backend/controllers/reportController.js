@@ -4,6 +4,7 @@ const { sendSuccess } = require('../utils/apiResponse');
 const { getReportsForRange, summarizeByEmployee } = require('../services/reportAggregation');
 const { buildEmployeeSummaryWorkbook } = require('../reports/excelGenerator');
 const { buildEmployeeSummaryPdf } = require('../reports/pdfGenerator');
+const { buildDetailedReport } = require('../services/reportDetails');
 const { toCalendarDate } = require('../services/taskCalculations');
 const { logAction } = require('../services/auditService');
 
@@ -54,7 +55,9 @@ const dailyReport = asyncHandler(async (req, res) => {
     teamLeadRemarks: r.reviewHistory.filter((h) => h.remark).map((h) => h.remark),
   }));
 
-  sendSuccess(res, 200, 'Daily report fetched', { date, details });
+  const detailed = await buildDetailedReport(reports);
+
+  sendSuccess(res, 200, 'Daily report fetched', { date, details, detailed });
 });
 
 // GET /api/reports/weekly?weekStart=&employeeId=&department=&teamLead=
@@ -90,6 +93,7 @@ const weeklyReport = asyncHandler(async (req, res) => {
     weekEnd: fmt(to),
     summary,
     dayByDay: Array.from(byEmployee.values()),
+    detailed: await buildDetailedReport(reports),
   });
 });
 
@@ -129,6 +133,7 @@ const monthlyReport = asyncHandler(async (req, res) => {
     summary,
     departmentSummary: byDepartment,
     teamLeadSummary: byTeamLead,
+    detailed: await buildDetailedReport(reports),
   });
 });
 
@@ -140,7 +145,12 @@ const customReport = asyncHandler(async (req, res) => {
   const reports = await getReportsForRange(req.user, { employeeId, department, teamLead, from, to });
   const summary = summarizeByEmployee(reports);
 
-  sendSuccess(res, 200, 'Custom report fetched', { from, to, summary });
+  sendSuccess(res, 200, 'Custom report fetched', {
+    from,
+    to,
+    summary,
+    detailed: await buildDetailedReport(reports),
+  });
 });
 
 // GET /api/reports/export?type=daily|weekly|monthly|custom&format=excel|pdf&...same params
@@ -185,19 +195,20 @@ const exportReport = asyncHandler(async (req, res) => {
     to,
   });
   const summary = summarizeByEmployee(reports);
+  const detailed = await buildDetailedReport(reports);
   const dateRangeLabel = `${fmt(toCalendarDate(from))} to ${fmt(toCalendarDate(to))}`;
 
   await logAction({ user: req.user, action: 'report_generated', module: 'Report', description: `${title} (${format})`, req });
 
   if (format === 'excel') {
-    const workbook = await buildEmployeeSummaryWorkbook({ title, dateRangeLabel, rows: summary });
+    const workbook = await buildEmployeeSummaryWorkbook({ title, dateRangeLabel, rows: summary, detailed });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${type}-report.xlsx"`);
     await workbook.xlsx.write(res);
     return res.end();
   }
 
-  const pdfBuffer = await buildEmployeeSummaryPdf({ title, dateRangeLabel, rows: summary });
+  const pdfBuffer = await buildEmployeeSummaryPdf({ title, dateRangeLabel, rows: summary, detailed });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${type}-report.pdf"`);
   res.send(pdfBuffer);

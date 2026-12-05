@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { FiBell, FiCheck, FiVolume2, FiInbox, FiMail } from 'react-icons/fi';
 import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import EmptyState from '../../components/EmptyState';
+import Modal from '../../components/Modal';
+import useAuth from '../../hooks/useAuth';
+import { getNotificationLink } from '../../utils/notificationLinks';
 
 /* Scoped styles (prefixed "nt-") so nothing clashes with your global CSS. */
 const styles = `
@@ -126,6 +130,10 @@ export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [announcement, setAnnouncement] = useState(null);
+  const [announcementLoading, setAnnouncementLoading] = useState(false);
+  const navigate = useNavigate();
+  const { user } = useAuth();
 
   const load = async () => {
     setLoading(true);
@@ -148,6 +156,29 @@ export default function Notifications() {
     } catch (_e) {
       toast.error('Could not update notification.');
     }
+  };
+
+  // Clicking a notification marks it read and opens the page it is about.
+  const openNotification = async (n) => {
+    if (!n.isRead) markRead(n._id);
+
+    if (n.type === 'announcement' && n.relatedRecord) {
+      setAnnouncement({ title: 'Announcement', message: n.message, loading: true });
+      setAnnouncementLoading(true);
+      try {
+        const { data: res } = await axiosClient.get(`/notifications/announcements/${n.relatedRecord}`);
+        setAnnouncement(res.data.announcement);
+      } catch (_e) {
+        // Announcement was deleted or is unavailable - still show the text we have.
+        setAnnouncement({ title: 'Announcement', message: n.message, createdAt: n.createdAt });
+      } finally {
+        setAnnouncementLoading(false);
+      }
+      return;
+    }
+
+    const link = getNotificationLink(n, user?.role);
+    if (link) navigate(link);
   };
 
   const markAllRead = async () => {
@@ -235,7 +266,15 @@ export default function Notifications() {
                 const tone = !n.isRead ? (isAnnouncement ? TONES.indigo : TONES.blue) : TONES.slate;
                 const Icon = isAnnouncement ? FiVolume2 : FiBell;
                 return (
-                  <li key={n._id} className="nt-item flex items-start justify-between gap-3 p-4" data-unread={!n.isRead}>
+                  <li
+                    key={n._id}
+                    className="nt-item flex items-start justify-between gap-3 p-4 cursor-pointer"
+                    data-unread={!n.isRead}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => openNotification(n)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') openNotification(n); }}
+                  >
                     <div className="flex items-start gap-3 min-w-0">
                       <div
                         className="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center text-white"
@@ -254,7 +293,7 @@ export default function Notifications() {
                       </div>
                     </div>
                     {!n.isRead && (
-                      <button onClick={() => markRead(n._id)} className="nt-read-btn" aria-label="Mark this notification as read">
+                      <button onClick={(e) => { e.stopPropagation(); markRead(n._id); }} className="nt-read-btn" aria-label="Mark this notification as read">
                         <FiCheck className="h-3.5 w-3.5" /> Mark read
                       </button>
                     )}
@@ -265,6 +304,25 @@ export default function Notifications() {
           )}
         </div>
       )}
+
+      <Modal
+        open={Boolean(announcement)}
+        onClose={() => setAnnouncement(null)}
+        title={announcement?.title || 'Announcement'}
+        footer={<button className="btn-secondary" onClick={() => setAnnouncement(null)}>Close</button>}
+      >
+        {announcementLoading ? (
+          <LoadingSpinner label="Loading announcement..." />
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-navy-700 whitespace-pre-wrap">{announcement?.message}</p>
+            <p className="text-xs text-navy-400">
+              {announcement?.createdBy?.fullName ? `From ${announcement.createdBy.fullName} · ` : ''}
+              {announcement?.createdAt ? new Date(announcement.createdAt).toLocaleString() : ''}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

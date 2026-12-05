@@ -5,6 +5,7 @@ import axiosClient from '../../api/axiosClient';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import EmptyState from '../../components/EmptyState';
 import { todayISO } from '../../utils/format';
+import DetailedReport from '../../components/DetailedReport';
 
 const TABS = [
   { key: 'daily', label: 'Daily' },
@@ -165,6 +166,12 @@ export default function Reports() {
               <Stat label="Missing Morning" value={summaryRow.missingMorningUpdates} />
             </div>
           )}
+        </div>
+      )}
+
+      {!loading && result?.detailed?.length > 0 && (
+        <div className="card p-5">
+          <DetailedReport detailed={result.detailed} />
         </div>
       )}
     </div>

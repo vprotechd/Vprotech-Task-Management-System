@@ -24,6 +24,47 @@ function rangeForLastNDays(n) {
 }
 
 /**
+ * Builds the "who submitted / who is missing today" lists for a set of
+ * employees (each with the date), used by the click-through cards on the
+ * Team Lead and Admin dashboards.
+ */
+function buildTodayLists(employees, todayReports, dateStr) {
+  const reportByEmployee = new Map();
+  todayReports.forEach((report) => {
+    if (report.employee) reportByEmployee.set(String(report.employee), report);
+  });
+
+  const lists = {
+    morningSubmitted: [],
+    morningMissing: [],
+    eveningSubmitted: [],
+    eveningMissing: [],
+  };
+
+  employees.forEach((emp) => {
+    const report = reportByEmployee.get(String(emp._id));
+    const base = {
+      _id: emp._id,
+      fullName: emp.fullName,
+      employeeCode: emp.employeeCode,
+      date: dateStr,
+    };
+    if (report?.morning?.submittedAt) {
+      lists.morningSubmitted.push({ ...base, submittedAt: report.morning.submittedAt });
+    } else {
+      lists.morningMissing.push(base);
+    }
+    if (report?.evening?.submittedAt) {
+      lists.eveningSubmitted.push({ ...base, submittedAt: report.evening.submittedAt });
+    } else {
+      lists.eveningMissing.push(base);
+    }
+  });
+
+  return lists;
+}
+
+/**
  * GET /api/dashboard/employee
  * Employee's own dashboard
  */
@@ -143,6 +184,7 @@ const teamLeadDashboard = asyncHandler(async (req, res) => {
     weekReports,
     monthReports,
     ownToday,
+    teamEmployees,
   ] = await Promise.all([
     User.countDocuments({
       ...teamEmployeeFilter,
@@ -186,7 +228,17 @@ const teamLeadDashboard = asyncHandler(async (req, res) => {
       employee: teamLeadId,
       taskDate: todayFrom,
     }),
+
+    User.find({
+      ...teamEmployeeFilter,
+      status: 'active',
+    })
+      .select('fullName employeeCode')
+      .sort({ fullName: 1 }),
   ]);
+
+  const todayDateStr = new Date(todayFrom).toISOString().slice(0, 10);
+  const todayLists = buildTodayLists(teamEmployees, todayReports, todayDateStr);
 
   /**
    * Only employee reports should count toward
@@ -225,6 +277,13 @@ const teamLeadDashboard = asyncHandler(async (req, res) => {
 
   sendSuccess(res, 200, 'Team lead dashboard', {
     totalEmployees,
+
+    todayDate: todayDateStr,
+
+    todayMorningSubmittedEmployees: todayLists.morningSubmitted,
+    todayMorningMissingEmployees: todayLists.morningMissing,
+    todayEveningSubmittedEmployees: todayLists.eveningSubmitted,
+    todayEveningMissingEmployees: todayLists.eveningMissing,
 
     todayMorningSubmitted: morningSubmitted,
 
@@ -329,7 +388,7 @@ const adminDashboard = asyncHandler(async (req, res) => {
    */
   const employeeIds = await User.find(
     activeEmployeeFilter
-  ).select('_id');
+  ).select('_id fullName employeeCode').sort({ fullName: 1 });
 
   const employeeIdSet = new Set(
     employeeIds.map((user) => String(user._id))
@@ -374,8 +433,18 @@ const adminDashboard = asyncHandler(async (req, res) => {
         ) / 100
       : 0;
 
+  const todayDateStr = new Date(todayFrom).toISOString().slice(0, 10);
+  const todayLists = buildTodayLists(employeeIds, employeeTodayReports, todayDateStr);
+
   sendSuccess(res, 200, 'Admin dashboard', {
     totalEmployees,
+
+    todayDate: todayDateStr,
+
+    todayMorningSubmittedEmployees: todayLists.morningSubmitted,
+    todayMorningMissingEmployees: todayLists.morningMissing,
+    todayEveningSubmittedEmployees: todayLists.eveningSubmitted,
+    todayEveningMissingEmployees: todayLists.eveningMissing,
 
     totalTeamLeads,
 

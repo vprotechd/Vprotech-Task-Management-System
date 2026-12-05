@@ -69,11 +69,26 @@ function summarizeByEmployee(reports) {
         totalActualMinutes: 0,
         percentageSum: 0,
         dayCount: 0,
+        morningSubmittedDates: [],
+        eveningSubmittedDates: [],
+        missingMorningDates: [],
+        missingEveningDates: [],
       });
     }
     const agg = byEmployee.get(key);
-    if (r.morning.submittedAt) agg.daysWithMorning += 1;
-    if (r.evening.submittedAt) agg.daysWithEvening += 1;
+    const dateStr = r.taskDate ? new Date(r.taskDate).toISOString().slice(0, 10) : null;
+    if (r.morning.submittedAt) {
+      agg.daysWithMorning += 1;
+      if (dateStr) agg.morningSubmittedDates.push(dateStr);
+    } else if (dateStr) {
+      agg.missingMorningDates.push(dateStr);
+    }
+    if (r.evening.submittedAt) {
+      agg.daysWithEvening += 1;
+      if (dateStr) agg.eveningSubmittedDates.push(dateStr);
+    } else if (dateStr) {
+      agg.missingEveningDates.push(dateStr);
+    }
     agg.totalPlanned += r.summary.totalPlanned;
     agg.totalCompleted += r.summary.totalCompleted;
     agg.totalPartial += r.summary.totalPartial;
@@ -103,6 +118,11 @@ function summarizeByEmployee(reports) {
     averageDailyCompletion: agg.dayCount > 0 ? Math.round((agg.percentageSum / agg.dayCount) * 100) / 100 : 0,
     totalEstimatedHours: Math.round((agg.totalEstimatedMinutes / 60) * 100) / 100,
     totalActualHours: Math.round((agg.totalActualMinutes / 60) * 100) / 100,
+    // Dates (YYYY-MM-DD) behind the submitted / missing counts above.
+    morningSubmittedDates: agg.morningSubmittedDates,
+    eveningSubmittedDates: agg.eveningSubmittedDates,
+    missingMorningDates: agg.missingMorningDates,
+    missingEveningDates: agg.missingEveningDates,
   }));
 }
 

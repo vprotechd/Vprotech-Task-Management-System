@@ -75,6 +75,10 @@ const TeamLeadReports = lazy(() =>
   import('./pages/teamLead/TeamLeadReports')
 );
 
+const TeamLeadAnnouncements = lazy(() =>
+  import('./pages/teamLead/TeamLeadAnnouncements')
+);
+
 const TeamLeadPerformance = lazy(() =>
   import('./pages/teamLead/TeamLeadPerformance')
 );
@@ -386,6 +390,11 @@ export default function App() {
             <Route
               path="performance"
               element={<TeamLeadPerformance />}
+            />
+
+            <Route
+              path="announcements"
+              element={<TeamLeadAnnouncements />}
             />
 
             <Route

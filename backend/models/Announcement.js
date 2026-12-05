@@ -11,10 +11,12 @@ const announcementSchema = new mongoose.Schema(
     message: { type: String, required: true, trim: true },
     audience: {
       type: String,
-      enum: ['all', 'team_lead', 'employee'],
+      enum: ['all', 'team_lead', 'employee', 'team'],
       default: 'all',
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Role of the sender - lets a Team Lead manage only their own announcements.
+    createdByRole: { type: String, enum: ['admin', 'team_lead'], default: 'admin' },
     recipientCount: { type: Number, default: 0 },
   },
   { timestamps: true }
