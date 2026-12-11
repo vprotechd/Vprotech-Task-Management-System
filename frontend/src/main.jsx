@@ -11,7 +11,12 @@ import { store } from './store/store.js';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Provider store={store}>
-      <BrowserRouter>
+      <BrowserRouter
+        future={{
+          v7_relativeSplatPath: true,
+          v7_startTransition: true,
+        }}
+      >
         <App />
         <ToastContainer position="top-right" autoClose={3500} newestOnTop />
       </BrowserRouter>
