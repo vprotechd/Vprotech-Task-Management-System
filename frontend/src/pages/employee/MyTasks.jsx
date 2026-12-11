@@ -437,7 +437,7 @@ export default function MyTasks() {
               From Date
             </label>
             <div className="relative">
-              <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+             
               <input
                 id="mt-from"
                 type="date"
@@ -457,7 +457,7 @@ export default function MyTasks() {
               To Date
             </label>
             <div className="relative">
-              <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              
               <input
                 id="mt-to"
                 type="date"
