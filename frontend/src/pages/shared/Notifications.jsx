@@ -79,6 +79,8 @@ const TONES = {
   slate: { tile: 'linear-gradient(135deg,#cbd5e1,#94a3b8)', glow: 'rgba(100,116,139,.25)' },
 };
 
+const SENDER_ROLE_LABELS = { team_lead: 'Team Leader', employee: 'Employee' };
+
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'unread', label: 'Unread' },
@@ -286,6 +288,11 @@ export default function Notifications() {
                         {isAnnouncement && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 mb-0.5">
                             Announcement
+                          </span>
+                        )}
+                        {user?.role === 'admin' && n.sender?.fullName && SENDER_ROLE_LABELS[n.sender.role] && (
+                          <span className="block text-[11px] font-semibold text-navy-500 mb-0.5">
+                            {n.sender.fullName} · {SENDER_ROLE_LABELS[n.sender.role]}
                           </span>
                         )}
                         <p className={`text-sm ${n.isRead ? 'text-navy-600' : 'text-navy-800 font-medium'}`}>{n.message}</p>

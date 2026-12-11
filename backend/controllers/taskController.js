@@ -406,11 +406,11 @@ async function notifyReviewers(
   }
 
   /*
-   * Employee without team lead -> Admins
+   * Employees are also visible to Admins, so every employee
+   * submission notifies the Admins as well (with or without a team lead).
    */
-  else if (
-    employee.role === 'employee' &&
-    !employee.teamLead
+  if (
+    employee.role === 'employee'
   ) {
     const admins = await User.find({
       role: 'admin',
@@ -471,6 +471,8 @@ async function notifyReviewers(
             report?._id,
           relatedModel:
             'DailyTaskReport',
+          sender:
+            employee._id,
         })
     )
   );

@@ -17,9 +17,9 @@ const { sendMail } = require('./emailService');
 // immediately; only the "nice to have" email nudge happens in the
 // background, with its own error handling so a failed send never
 // surfaces as an unhandled rejection.
-async function notify({ recipient, message, type, relatedRecord = null, relatedModel = null, emailToo = false }) {
+async function notify({ recipient, message, type, relatedRecord = null, relatedModel = null, emailToo = false, sender = null }) {
   try {
-    const notification = await Notification.create({ recipient, message, type, relatedRecord, relatedModel });
+    const notification = await Notification.create({ recipient, sender, message, type, relatedRecord, relatedModel });
 
     if (emailToo) {
       User.findById(recipient)

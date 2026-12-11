@@ -204,6 +204,7 @@ exports.applyForLeave = asyncHandler(async (req, res) => {
         type: 'leave_applied',
         relatedRecord: leave._id,
         relatedModel: 'Leave',
+        sender: req.user._id,
       })
     )
   );
